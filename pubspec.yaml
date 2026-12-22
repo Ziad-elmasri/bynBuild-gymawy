@@ -1,0 +1,26 @@
+name: gymawy
+description: Gymawy - offline gym tracker
+publish_to: none
+version: 1.6.0+1000
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_inappwebview: ^6.1.5
+  path_provider: ^2.1.4
+  url_launcher: ^6.3.0
+dev_dependencies:
+  flutter_launcher_icons: ^0.14.1
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/web/
+    - assets/web/fonts/
+    - assets/web/icons/
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/icon.png
+  adaptive_icon_background: '#20192B'
+  adaptive_icon_foreground: assets/icon_fg.png
