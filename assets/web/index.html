@@ -10,14 +10,13 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<script>try{var s=JSON.parse(localStorage.getItem('gymawy.v1')||'{}');var t=s.theme||'dark';var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light')}catch(e){}</script>
+<script>try{var s=JSON.parse(localStorage.getItem('gymawy.v1')||'{}');var t=s.theme||'auto';var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light')}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="bg"></div>
 <div id="app"><header id="hdr"></header><main id="view"></main></div>
 <div id="more"></div><div id="tbar"></div><nav id="nav"></nav><div id="sheet"></div><div id="toast"></div>
-<div class="splash" id="splash"><img src="logo.webp" alt="جيماوي"></div>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

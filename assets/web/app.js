@@ -2,18 +2,22 @@
 'use strict';
 const D = window.GYM;
 const KEY = 'gymawy.v1';
-const VER = '1.5.0';
+const VER = '2.0';
 const FL = () => window.flutter_inappwebview;
+const IG_URL = 'https://www.instagram.com/ziad__elmasri?fqnt=NWRtZ205OGozZGQ0';
+const IG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.1"/><circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none"/></svg>';
 
 /* ---------- state ---------- */
-const defaults = () => ({ v: 1, lang: 'ar', theme: 'dark', name: '', plans: [], history: [], active: null, timer: null, body: [], food: {},
-  goals: { kcal: 2400, p: 150, c: 260, f: 70 }, custom: [], customFoods: [], videoBase: '', sound: true, profile: { sex: 'm', age: 25, act: 1.55, goal: 'keep' } });
+const defaults = () => ({ v: 1, lang: 'ar', theme: 'auto', exLang: 'en', name: '', plans: [], history: [], active: null, timer: null, body: [], food: {},
+  goals: { kcal: 2400, p: 150, c: 260, f: 70 }, custom: [], customFoods: [], videoBase: '', sound: true, snd: 'classic', sounds: [], profile: { sex: 'm', age: 25, act: 1.55, goal: 'keep' } });
 function load() { try { const r = localStorage.getItem(KEY); if (r) return Object.assign(defaults(), JSON.parse(r)); } catch (e) {} return defaults(); }
 let S = load();
+let actSnap = S.active ? JSON.stringify([S.active.id, S.active.items]) : ''; if (S.active && !S.active.upd) S.active.upd = S.active.start || 1;
+function bumpAct() { if (!S.active) { actSnap = ''; return; } const k = JSON.stringify([S.active.id, S.active.items]); if (k !== actSnap) { actSnap = k; S.active.upd = Date.now(); } }
 let st; const save = () => { clearTimeout(st); st = setTimeout(saveNow, 120); };
-function saveNow() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} syncNotif(); }
+function saveNow() { try { bumpAct(); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} syncNotif(); syncWidget(); }
 addEventListener('pagehide', saveNow);
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); else { requestWake(); tick(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); else { requestWake(); tick(); setTimeout(pullRoute, 150); setTimeout(pullWPending, 250); setTimeout(pullWSess, 280); setTimeout(pullWWater, 300); syncWidget(true); } });
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 
 const TABS = [['home', 'home'], ['train', 'dumb'], ['ex', 'list'], ['food', 'food'], ['prog', 'chart']];
@@ -36,9 +40,9 @@ const T = {
   addToWorkout: ['ضيف للتمرين الشغال', 'Add to current workout'], addToPlan: ['ضيف لبرنامج', 'Add to a plan'], myBest: ['أحسن وزن ليك', 'Your best'], lastTime: ['آخر مرة', 'Last time'], noHist: ['لسه مفيش سجل للتمرين ده', 'No history yet'],
   customEx: ['تمرين مخصص', 'Custom exercise'], nameAr: ['الاسم بالعربي', 'Arabic name'], nameEn: ['الاسم بالإنجليزي', 'English name'], muscle: ['العضلة', 'Muscle'],
   kcal: ['سعرة', 'kcal'], protein: ['بروتين', 'Protein'], carbs: ['كارب', 'Carbs'], fat: ['دهون', 'Fat'], eaten: ['اللي أكلته', 'Eaten'], left: ['فاضل', 'Left'],
-  addFood: ['إضافة أكل', 'Add food'], today: ['النهارده', 'Today'], grams: ['الكمية (جرام)', 'Amount (g)'], per100: ['لكل ١٠٠ جرام', 'per 100 g'], noFood: ['لسه مسجلتش أكل في اليوم ده', 'Nothing logged this day'],
+  addFood: ['إضافة أكل', 'Add food'], today: ['النهارده', 'Today'], grams: ['الكمية (جرام)', 'Amount (g)'], per100: ['لكل ١٠٠ جرام (≈ = قيمة تقريبية، الوصفات بتختلف)', 'per 100 g (≈ = approximate, recipes vary)'], approx: ['قيمة تقريبية — الوصفة بتختلف من مكان للتاني', 'Approximate — recipes vary'], noFood: ['لسه مسجلتش أكل في اليوم ده', 'Nothing logged this day'],
   calc: ['احسب أهدافي', 'Calculate my goals'], sex: ['النوع', 'Sex'], male: ['ذكر', 'Male'], female: ['أنثى', 'Female'], age: ['السن', 'Age'], height: ['الطول (سم)', 'Height (cm)'], bodyW: ['الوزن (كجم)', 'Weight (kg)'],
-  activity: ['مستوى النشاط', 'Activity'], a1: ['قليل (قعدة)', 'Light'], a2: ['متوسط (٣-٤ تمرينات)', 'Moderate (3–4 workouts)'], a3: ['عالي (٥-٦)', 'High (5–6)'], a4: ['عالي جدًا', 'Very high'],
+  activity: ['مستوى النشاط', 'Activity'], a1: ['قليل (قعدة)', 'Light'], a2: ['متوسط (٣-٤ تمرينات)', 'Moderate (3–4 workouts)'], a3: ['عالي (٥-٦)', 'High (5–6)'], a4: ['عالي جدًا', 'Very high'], a5: ['رياضي محترف / شغل بدني شاق', 'Athlete / physical job'],
   goal: ['هدفك', 'Goal'], gCut: ['تنشيف (نزول دهون)', 'Cut (lose fat)'], gKeep: ['ثبات', 'Maintain'], gBulk: ['تضخيم (زيادة عضل)', 'Bulk (gain muscle)'],
   guideT: ['اتعلم الأكل في دقيقة', 'Food basics in a minute'],
   guide: ['البروتين بيبني ويصلّح العضل (حوالي ١.٦–٢.٢ جم لكل كيلو من وزنك). الكارب طاقتك للتمرين. الدهون مهمة للهرمونات بس سعراتها عالية. للتنشيف كُل أقل من احتياجك شوية، وللتضخيم أكتر شوية. القيم تقريبية.', 'Protein builds and repairs muscle (~1.6–2.2 g per kg bodyweight). Carbs fuel training. Fats support hormones but are calorie-dense. Eat slightly below your needs to cut, slightly above to bulk. Values are approximate.'],
@@ -55,7 +59,7 @@ const T = {
   confirmWipe: ['متأكد؟ هيتمسح كل حاجة نهائيًا.', 'Sure? This erases everything permanently.'], confirmDel: ['متأكد من الحذف؟', 'Delete this?'], confirmFinish: ['تنهي التمرين وتحفظه؟', 'Finish and save this workout?'], confirmDiscard: ['تلغي التمرين من غير حفظ؟', 'Discard without saving?'],
   made: ['اتعمل بحب لـ', 'Made with love for'], offlineNote: ['شغّال أوفلاين بالكامل، وبياناتك على جهازك بس.', 'Fully offline — your data stays on your device.'],
   emptyHist: ['أول تمرين هيظهر هنا', 'Your first workout will show here'], noSets: ['مفيش مجموعات متعلّم عليها ✓ لسه', 'No completed sets yet'], addExFirst: ['ضيف تمرين الأول', 'Add an exercise first'],
-  planSaved: ['اتحفظ البرنامج', 'Plan saved'], added: ['اتضاف', 'Added'], exportDone: ['اتصدّرت', 'Exported'], imported: ['اتستوردت البيانات', 'Data imported'], badFile: ['الملف مش صالح', 'Invalid file'],
+  planSaved: ['اتحفظ البرنامج', 'Plan saved'], added: ['اتضاف', 'Added'], exportDone: ['تم تصدير البيانات ✅', 'Data exported ✅'], imported: ['تم استيراد البيانات بنجاح ✅', 'Data imported successfully ✅'], badFile: ['الملف مش صالح', 'Invalid file'],
   sortBy: ['رتّب بـ', 'Sort'], kcalShort: ['سعرات', 'kcal'], perServ: ['حصة', 'serving'], customFood: ['أكلة مخصصة', 'Custom food'], foodName: ['اسم الأكلة', 'Food name'], readyGoals: ['اتحفظت أهدافك', 'Goals saved'], suggested: ['المقترح ليك', 'Suggested for you'], apply: ['استخدمها كهدف', 'Use as my goal'],
   noExFound: ['مفيش نتايج', 'No results'], mealTotal: ['إجمالي اليوم', 'Day total'], dl: ['تنزيل', 'Downloading'], dlDone: ['خلص التنزيل', 'Download complete'], storage: ['المساحة المستخدمة', 'Storage used'], nameTake: ['اكتب اسمك', 'Enter your name']
 };
@@ -88,9 +92,70 @@ const I = (n, c = 'ico') => `<svg class="${c}" viewBox="0 0 24 24"><path d="${ic
 function toast(msg) { const el = $('#toast'); el.innerHTML = `<div>${esc(msg)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => el.innerHTML = '', 2400); }
 const tfmt = (d, o) => new Date(d).toLocaleDateString(loc(), o);
 
+/* ---------- home-screen widgets ---------- */
+let wLast = '', wTm = 0;
+function widgetPayload() {
+  const day = today(), tot = dayTotals(day), g = S.goals;
+  const dset = new Set(S.history.map(h => today(new Date(h.date)))); const cut = today(new Date(Date.now() - 75 * 864e5));
+  const days = [...dset].filter(d => d >= cut);
+  const last = S.history[S.history.length - 1]; let next = ''; if (S.plans.length) { const i = last ? S.plans.findIndex(p => p.name === last.name) : -1; next = S.plans[(i + 1) % S.plans.length].name; }
+  const th = S.theme || 'auto'; const dark = th === 'dark' || (th === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  return {
+    lang: isAr() ? 'ar' : 'en', wTheme: wTh(), wOp: wOpV(), wGl: wGlV(), appDark: dark, foodDay: day, kcal: Math.round(tot.k), p: Math.round(tot.p), c: Math.round(tot.c), f: Math.round(tot.f),
+    gk: g.kcal, gp: g.p, gc: g.c, gf: g.f, days, next, active: S.active ? S.active.name : '', act: S.active ? { id: S.active.id, name: S.active.name, start: S.active.start, upd: S.active.upd || 0, items: S.active.items.map(it => ({ ex: it.ex, name: exName(exOf(it.ex)), sets: it.sets.map(x => ({ w: +x.w || 0, r: +x.r || 0, rest: x.rest || 90, done: !!x.done })) })) } : null, timerEnd: S.timer ? S.timer.end : 0,
+    water: waterOf(today()), gw: S.goals.water || 2500, ws: waterStep(),
+    wt: S.body.slice(-14).map(b => ({ d: b.d, w: b.w })), ht: (S.body[S.body.length - 1] || {}).h || 0,
+    plans: S.plans.slice(0, 8).map(p => ({ name: p.name, items: p.items.map(it => { const ls = lastSets(it.ex) || []; return { ex: it.ex, name: exName(exOf(it.ex)), sets: it.sets.map((x, j) => ({ w: +x.w || (ls[j] ? +ls[j].w || 0 : 0), r: +x.r || 10, rest: x.rest || 90 })) }; }) })),
+    dl: isAr() ? ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'] : ['S', 'S', 'M', 'T', 'W', 'T', 'F'],
+    s: { wEndQ: X('إنهاء التمرين؟', 'End workout?'), wBack: X('رجوع', 'Back'), wNoSave: X('بدون حفظ', 'Discard'), wSave: X('حفظ في السجل', 'Save to log'), wDoneL: X('خلصت المجموعة', 'Set done'), wDoneA: X('تم ✓', 'Done ✓'), wRest: X('⏱ راحة بين المجموعات', '⏱ Resting'), wLive: X('💪 تمرينك شغال', '💪 Workout in progress'), wNext: X('وراك', 'Next'), wSet: X('مجموعة', 'set'), wAll: X('خلّصت كل المجموعات! افتح الويدجيت أو التطبيق للإنهاء', 'All sets done! Finish in the widget or app'), left: t('left'), kcal: t('kcalShort'), protein: t('protein'), carbs: t('carbs'), fat: t('fat'), streak: t('streak'), week: t('week'), start: X('ابدأ', 'Start'), activeL: X('جارٍ', 'Live'), startEmpty: X('ابدأ تمرين', 'Start workout'), rest: t('rest'), workout: X('تمرين', 'Workout'), food: t('food'), timer: X('تايمر', 'Timer'), progress: X('تقدمي', 'Progress'), yourPlans: X('برامجك — دوس وابدأ', 'Your plans — tap to start'), noPlans: X('اعمل برنامج من التطبيق الأول', 'Create a plan in the app first'), exL: X('تمارين', 'exercises'), setsL: t('sets'), setL: t('set'), exL1: X('تمرين', 'Exercise'), reps: t('reps'), kg: t('kg'), doneL: X('تمام', 'Done'), doneAgain: X('تم ✓', 'Done ✓'), finished: X('خلصت التمرين!', 'Workout done!'), saveL: X('حفظ في السجل', 'Save to history'), cancelL: X('إلغاء', 'Discard'), restDone: X('خلصت الراحة 💪', 'Rest over 💪'), water: X('الميّة', 'Water'), ml: X('مل', 'ml'), weight: X('وزني', 'My weight'), kgS: t('kg'), noWeight: X('سجّل وزنك من التقدم', 'Log your weight in Progress') }
+  };
+}
+const wTh = () => (S.wTheme && S.wTheme !== 'system') ? S.wTheme : 'app';
+const wOpKey = () => wTh() === 'glass' ? 'wOpG' : 'wOpN';
+const wOpV = () => S[wOpKey()] != null ? S[wOpKey()] : (wTh() === 'glass' ? 55 : 100);
+const wGlV = () => S.wGl != null ? S.wGl : 100;
+const wSyncSoon = () => syncWidget(true);
+function syncWidget(force) {
+  clearTimeout(wTm); wTm = setTimeout(() => { try { const f = FL(); if (!f) return; const j = JSON.stringify(widgetPayload()); if (!force && j === wLast) return; wLast = j; f.callHandler('widget', j); } catch (e) {} }, 500);
+}
+function applyRoute(r) {
+  if (!r) return; if (ui.more) closeMore(); if (sheetOpen()) closeSheet();
+  if (r === 'timer') { go('train'); A.timer(); } else if (TABS.some(x => x[0] === r)) go(r);
+  [60, 350, 900].forEach(ms => setTimeout(() => { if (!drag) placeInd(false); }, ms));
+}
+function pullWPending() {
+  try { const f = FL(); if (!f) return; f.callHandler('wPending').then(j => { try { const a = JSON.parse(j || '[]'); let n = 0; a.forEach(r => { if (r && r.id && !S.history.some(h => h.id === r.id)) { S.history.push(r); n++; } }); if (n) { S.history.sort((x, y) => (x.date < y.date ? -1 : 1)); saveNow(); renderView(false); toast(X('اتسجل ' + n + ' تمرين من الويدجيت 💪', n + ' workout(s) saved from widget 💪')); } } catch (e) {} }).catch(() => {}); } catch (e) {}
+}
+function pullWSess() {
+  try { const f = FL(); if (!f) return; f.callHandler('wSess').then(j => { try {
+    const m = JSON.parse(j || '{}'); let ch = false, isNew = false; const gone = m.gone || [];
+    if (S.active && gone.indexOf(S.active.id) >= 0) { S.active = null; ui.live = false; actSnap = ''; if (S.timer && S.timer.w) S.timer = null; ch = true; }
+    const w = m.s;
+    if (w && w.items && gone.indexOf(w.id) < 0) {
+      if (!S.active || S.active.id !== w.id || (w.upd || 0) > (S.active.upd || 0)) {
+        isNew = !S.active || S.active.id !== w.id;
+        S.active = { id: w.id, name: w.name, start: w.start, upd: w.upd || Date.now(), items: w.items.map(it => ({ ex: it.ex, sets: it.sets.map(x => ({ w: x.w, r: x.r, rest: x.rest, done: !!x.done })) })) };
+        actSnap = JSON.stringify([S.active.id, S.active.items]); ch = true;
+      }
+      if (w.restEnd > Date.now()) { if (!S.timer || S.timer.end !== w.restEnd) { S.timer = { end: w.restEnd, total: w.restTot || 90, label: w.name || '', w: 1 }; ch = true; } }
+      else if (S.timer && S.timer.w) { S.timer = null; ch = true; }
+    }
+    if (ch) { saveNow(); renderTbar(); requestWake(); if (isNew) { A.resume(); } else renderView(false); }
+  } catch (e) {} }).catch(() => {}); } catch (e) {}
+}
+function pullWWater() {
+  try { const f = FL(); if (!f) return; f.callHandler('wWater').then(j => { try { const m = JSON.parse(j || '{}'); let n = 0; S.water = S.water || {}; Object.keys(m).forEach(d => { if (m[d]) { S.water[d] = Math.max(0, (S.water[d] || 0) + m[d]); n++; } }); if (n) { saveNow(); renderView(false); } } catch (e) {} }).catch(() => {}); } catch (e) {}
+}
+function pullRoute() { try { const f = FL(); if (f) f.callHandler('route').then(applyRoute).catch(() => {}); } catch (e) {} }
+
+/* ---------- in-app inset + lite mode ---------- */
+function applyInset() { try { if (window.flutter_inappwebview || localStorage.getItem('gw.inapp')) { document.documentElement.style.setProperty('--sat', '0px'); localStorage.setItem('gw.inapp', '1'); } } catch (e) {} }
+applyInset(); window.addEventListener('flutterInAppWebViewPlatformReady', applyInset); setTimeout(applyInset, 400);
+function applyLite() { document.documentElement.classList.toggle('lite', !!S.lite); }
 /* ---------- theme ---------- */
 function applyTheme() {
-  const th = S.theme || 'dark'; const dark = th === 'dark' || (th === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  applyLite();
+  const th = S.theme || 'auto'; const dark = th === 'dark' || (th === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   const m = $('#themec'); if (m) m.setAttribute('content', dark ? '#08060f' : '#f3effb');
   try { FL() && FL().callHandler('theme', dark ? 'dark' : 'light'); } catch (e) {}
@@ -104,7 +169,10 @@ function buildEx() {
   EXMAP = {}; EXALL.forEach(e => EXMAP[e.id] = e);
 }
 buildEx();
-const exName = e => isAr() ? e.ar : e.en;
+const exMode = () => (S.exLang === 'app' && !S.exLangUser) || !S.exLang ? 'en' : S.exLang;
+const exAr = () => { const m = exMode(); return m === 'ar' || (m === 'app' && isAr()); };
+const exName = e => exAr() ? e.ar : e.en;
+const exAlt = e => exAr() ? e.en : e.ar;
 const exOf = id => EXMAP[id] || { id, en: id, ar: id, m: 'full', q: 'other', s: [] };
 function lastSets(id) { for (let i = S.history.length - 1; i >= 0; i--) { const it = S.history[i].items.find(x => x.ex === id); if (it) return it.sets; } return null; }
 function bestW(id) { let b = 0; S.history.forEach(h => h.items.forEach(it => { if (it.ex === id) it.sets.forEach(s => { if (s.w > b) b = s.w; }); })); return b; }
@@ -146,18 +214,42 @@ const qName = q => L(D.EQUIP[q] || [q, q]);
 
 /* ---------- timer ---------- */
 let audioCtx = null;
-function unlockAudio() { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {} }
+/* The context is created on the first touch (so the browser lets us play later) but kept SUSPENDED: a running context holds an audio output + audio focus, which muted the user's music app while Gymawy was open. It only runs while a sound is actually playing. */
+let audioT = 0;
+function unlockAudio() { try { if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'running') audioCtx.suspend(); } } catch (e) {} }
+function wakeAudio(ms) { try { unlockAudio(); if (audioCtx.state !== 'running') audioCtx.resume(); clearTimeout(audioT); audioT = setTimeout(() => { try { audioCtx.suspend(); } catch (e) {} }, ms); } catch (e) {} }
 document.addEventListener('pointerdown', unlockAudio, { passive: true });
-function beep() {
-  if (!S.sound) return; try {
-    unlockAudio(); const n = audioCtx.currentTime; const master = audioCtx.createGain(); master.gain.value = 1; master.connect(audioCtx.destination);
-    for (let i = 0; i < 7; i++) {
-      const o = i * 0.42, os = audioCtx.createOscillator(), g = audioCtx.createGain();
-      os.type = 'square'; os.frequency.value = i % 2 ? 1320 : 990; g.gain.setValueAtTime(.0001, n + o); g.gain.exponentialRampToValueAtTime(.9, n + o + .02); g.gain.setValueAtTime(.9, n + o + .24); g.gain.exponentialRampToValueAtTime(.0001, n + o + .34);
-      os.connect(g); g.connect(master); os.start(n + o); os.stop(n + o + .36);
-    }
-  } catch (e) {}
+/* ---- timer sounds: 8 synthesized + one user file (kept in IndexedDB) ---- */
+const SOUNDS = [['classic', 'كلاسيك (منبه)', 'Classic alarm'], ['bell', 'جرس', 'Bell'], ['chime', 'نغمة صاعدة', 'Rising chime'], ['digital', 'ديجيتال', 'Digital'], ['horn', 'بوق', 'Horn'], ['drum', 'طبلة', 'Drum'], ['siren', 'سارينة', 'Siren'], ['ding', 'دينج', 'Ding']];
+let curSrc = null, curMaster = null;
+function stopSnd() { try { curSrc && curSrc.stop(); } catch (e) {} try { curMaster && curMaster.disconnect(); } catch (e) {} curSrc = null; curMaster = null; }
+function tone(dest, t0, f, dur, type, vol, f2) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.linearRampToValueAtTime(f2, t0 + dur);
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + .015); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur); o.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + dur + .03);
 }
+function synth(id) {
+  wakeAudio(7000); stopSnd(); const n = audioCtx.currentTime + .02; const m = audioCtx.createGain(); m.gain.value = 1; m.connect(audioCtx.destination); curMaster = m;
+  if (id === 'bell') for (let k = 0; k < 4; k++) [[1, .5], [2.76, .25], [5.4, .12]].forEach(([r, v]) => tone(m, n + k * .95, 660 * r, 1.7, 'sine', v));
+  else if (id === 'chime') for (let r = 0; r < 2; r++) [523, 659, 784, 1047, 784, 1047].forEach((f, k) => tone(m, n + r * 1.6 + k * .24, f, .55, 'triangle', .6));
+  else if (id === 'digital') for (let g = 0; g < 4; g++) for (let k = 0; k < 3; k++) tone(m, n + g * .75 + k * .14, 1850, .09, 'square', .45);
+  else if (id === 'horn') for (let k = 0; k < 3; k++) { tone(m, n + k * 1.05, 220, .8, 'sawtooth', .38); tone(m, n + k * 1.05, 277, .8, 'sawtooth', .3); }
+  else if (id === 'drum') for (let k = 0; k < 8; k++) tone(m, n + k * .3, 170, .26, 'sine', 1, 45);
+  else if (id === 'siren') for (let k = 0; k < 4; k++) tone(m, n + k * .7, 600, .66, 'sine', .55, 1250);
+  else if (id === 'ding') for (let k = 0; k < 2; k++) [[1, .6], [2.4, .25]].forEach(([r, v]) => tone(m, n + k * 1.5, 1200 * r, 2.2, 'sine', v));
+  else for (let i = 0; i < 7; i++) tone(m, n + i * .42, i % 2 ? 1320 : 990, .34, 'square', .9);
+}
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('gymawy', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function idbGet(k) { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction('files').objectStore('files').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function idbSet(k, v) { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction('files', 'readwrite').objectStore('files').put(v, k); q.onsuccess = () => res(); q.onerror = () => rej(q.error); }); }
+async function idbDel(k) { try { const db = await idb(); return new Promise(res => { const q = db.transaction('files', 'readwrite').objectStore('files').delete(k); q.onsuccess = q.onerror = () => res(); }); } catch (e) {} }
+async function playCustom(uidv) {
+  try {
+    const rec = await idbGet('snd:' + uidv); if (!rec) return false; unlockAudio(); const buf = await audioCtx.decodeAudioData(rec.data.slice(0)); wakeAudio(Math.min(20000, buf.duration * 1000) + 800); stopSnd();
+    const src = audioCtx.createBufferSource(), m = audioCtx.createGain(); src.buffer = buf; src.connect(m); m.connect(audioCtx.destination); curSrc = src; curMaster = m; src.start(); setTimeout(() => { if (curSrc === src) stopSnd(); }, 20000); return true;
+  } catch (e) { return false; }
+}
+function playSnd(id) { try { if (id && id.startsWith('u:')) playCustom(id.slice(2)).then(ok => { if (!ok) synth('classic'); }); else synth(id || 'classic'); } catch (e) {} }
+function beep() { if (S.sound) playSnd(S.snd); }
 function startTimer(sec, label) { S.timer = { end: Date.now() + sec * 1000, total: sec, label: label || '' }; save(); requestWake(); renderTbar(); refreshTimerSheet(); }
 function stopTimer() { S.timer = null; save(); requestWake(); renderTbar(); refreshTimerSheet(); }
 function addTimer(d) { if (!S.timer) return; S.timer.end += d * 1000; S.timer.total = Math.max(S.timer.total, Math.ceil((S.timer.end - Date.now()) / 1000)); save(); tick(); }
@@ -227,70 +319,137 @@ const sheetOpen = () => $('#sheet').classList.contains('open') && !$('#sheet').c
 
 /* ---------- render ---------- */
 function renderHeader() {
-  $('#hdr').innerHTML = `<div class="brand"><div class="logo"><img src="icons/icon-192.png" alt=""></div><div>${X('جيماوي', 'Gymawy')}<small>${t('tagline')}</small></div></div><div class="hbtns"><button class="ibtn glass" data-a="timer">${I('timer')}</button><button class="ibtn glass" id="gear" data-a="more">${I(ui.more ? 'x' : 'gear')}</button></div>`;
+  $('#hdr').innerHTML = `<div class="brand"><div class="logo"><img src="logo-mark.webp" alt=""></div><div>${X('جيماوي', 'Gymawy')}<small>${t('tagline')}</small></div></div><div class="hbtns"><button class="ibtn glass" data-a="timer">${I('timer')}</button><button class="ibtn glass" id="gear" data-a="more">${I(ui.more ? 'x' : 'gear')}</button></div>`;
+  setHH();
 }
+function setHH() { try { const h = $('#hdr'); if (h) document.documentElement.style.setProperty('--hh', h.offsetHeight + 'px'); } catch (e) {} }
+window.addEventListener('resize', setHH); window.addEventListener('load', () => { setHH(); setTimeout(setHH, 400); });
 function renderNav() {
   $('#nav').innerHTML = `<div class="bar glass blur"><i class="ind"></i>${TABS.map(([k, i], n) => `<button data-n="${n}">${I(i)}<span>${t(k)}</span></button>`).join('')}</div>`;
   placeInd(false);
+  try { if (window.ResizeObserver) { if (window.__navRO) window.__navRO.disconnect(); window.__navRO = new ResizeObserver(() => { if (typeof fixInd === 'function') fixInd(); }); window.__navRO.observe($('#nav .bar')); } } catch (e) {}
 }
 function render() {
   document.documentElement.lang = S.lang; document.documentElement.dir = isAr() ? 'rtl' : 'ltr';
   renderHeader(); renderNav(); renderView(false); renderTbar();
-  if (ui.more) $('#more').innerHTML = `<div class="wrap">${vMore()}</div>`;
+  $('#more').innerHTML = ui.more ? moreHTML() : ''; if (ui.more) segAll(); else idle(prebuildMore);
 }
 const VIEWS = () => ({ home: vHome, train: vTrain, ex: vEx, food: vFood, prog: vProg });
 function renderView(kind) {
   const el = $('#view'); const y = scrollY; el.innerHTML = VIEWS()[ui.tab]();
   if (kind) { window.scrollTo(0, 0); animIn(el, kind); } else scrollTo(0, y);
-  liveStat();
+  liveStat(); if (ui.tab === 'food') goalCheck(); if (!drag) placeInd(false);
 }
+function goalCheck() {
+  try {
+    const day = ui.day, tot = dayTotals(day), g = S.goals; ui.reach = ui.reach || {};
+    const chk = [['k', tot.k >= g.kcal && g.kcal > 0, '#kcard', X('وصلت للسعرات 🎯', 'Calories goal 🎯')], ['p', tot.p >= g.p && g.p > 0, '#kcard .col > div', X('وصلت للبروتين 💪', 'Protein goal 💪')], ['w', waterOf(day) >= (g.water || 2500), '.wcard', X('خلّصت تارجت الميّة 💧', 'Water goal 💧')]];
+    chk.forEach(([k, ok, sel, msg]) => {
+      const key = day + k, prev = ui.reach[key]; ui.reach[key] = ok;
+      if (prev === false && ok && !S.lite) { const el = $(sel); if (!el) return; el.classList.remove('goalhit'); void el.offsetWidth; el.classList.add('goalhit'); const b = document.createElement('span'); b.className = 'goalbadge'; b.textContent = msg; el.appendChild(b); setTimeout(() => { b.remove(); el.classList.remove('goalhit'); }, 1600); try { navigator.vibrate && navigator.vibrate(30); } catch (e) {} }
+    });
+  } catch (e) {}
+}
+function curtain() { let c = document.getElementById('curt'); if (!c) { c = document.createElement('div'); c.id = 'curt'; document.body.appendChild(c); } if (c.animate) { if (curtain.a) curtain.a.cancel(); curtain.a = c.animate([{ opacity: .85 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' }); } }
 function animIn(el, kind) {
-  if (!el.animate) return; const sgn = isAr() ? -1 : 1;
-  const from = kind === 'fade' ? 'translateY(14px)' : `translateX(${(kind === 'fwd' ? 1 : kind === 'back' ? -1 : (typeof kind === 'number' ? kind : 1)) * sgn * 30}px)`;
-  el.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.25,1)' });
+  if (!el.animate) return; const sgn = isAr() ? -1 : 1, sub = kind === 'fwd' || kind === 'back';
+  if (!sub) { if (document.body.classList.contains('dragging')) return; curtain(); return; } /* tabs: instant swap + a light viewport-sized curtain fade (no page-height layer); drag: instant */
+  const dur = 210; document.body.classList.add('tx'); clearTimeout(animIn.t);
+  const a = el.animate([{ opacity: 0, transform: `translateX(${(kind === 'fwd' ? 1 : -1) * sgn * 26}px)` }, { opacity: 1, transform: 'none' }], { duration: dur, easing: 'cubic-bezier(.2,.8,.25,1)' });
+  const done = () => { if (!animIn.a || animIn.a === a) document.body.classList.remove('tx'); }; animIn.a = a; a.onfinish = done; a.oncancel = done; animIn.t = setTimeout(() => document.body.classList.remove('tx'), dur + 120);
 }
 function go(k, live) {
-  if (ui.tab === k) return; const a = TABS.findIndex(x => x[0] === ui.tab), b = TABS.findIndex(x => x[0] === k);
+  if (ui.tab === k) { if (!live) placeInd(false); return; } const a = TABS.findIndex(x => x[0] === ui.tab), b = TABS.findIndex(x => x[0] === k);
   ui.tab = k; renderView(b > a ? 1 : -1); if (!live) placeInd(false); else markNav();
 }
 function page(kind) { renderView(kind || 'fwd'); }
-function markNav() { const cur = TABS.findIndex(a => a[0] === ui.tab); document.querySelectorAll('#nav .bar button').forEach((el, n) => el.classList.toggle('on', n === cur)); }
+function markNav() { const cur = TABS.findIndex(a => a[0] === ui.tab); document.querySelectorAll('#nav .bar button').forEach((el, n) => { const was = el.classList.contains('on'); el.classList.toggle('on', n === cur); if (n === cur && !was) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }); }
 function placeInd(drag, x) {
   const bar = $('#nav .bar'), ind = $('#nav .ind'); if (!bar || !ind) return;
   const bs = [...bar.querySelectorAll('button')]; const cur = Math.max(0, TABS.findIndex(a => a[0] === ui.tab));
-  const br = bar.getBoundingClientRect(), r = bs[cur].getBoundingClientRect(); ind.style.width = r.width + 'px';
-  const left = drag ? x : r.left - br.left; ind.style.transform = `translateX(${left}px) scale(${drag ? 1.14 : 1})`; ind.classList.toggle('drag', !!drag); markNav();
+  /* layout geometry (offset*) ignores the hide transform, so the indicator is right even when the bar is hidden */
+  const bw = bs[cur].offsetWidth; ind.style.width = bw + 'px';
+  const left = drag ? x : bs[cur].offsetLeft; ind.style.transform = `translateX(${left}px) scale(${drag ? 1.14 : 1})`; ind.classList.toggle('drag', !!drag); markNav();
 }
-/* swipe / drag on the bottom bar */
+/* swipe / drag on the bottom bar: the pill snaps button-to-button (transform only), page swaps are coalesced */
 let drag = null;
 const navIdx = cx => { let best = 0, bd = 1e9; document.querySelectorAll('#nav .bar button').forEach((b, n) => { const r = b.getBoundingClientRect(), d = Math.abs(cx - (r.left + r.width / 2)); if (d < bd) { bd = d; best = n; } }); return best; };
+const dragIdx = cx => { let best = 0, bd = 1e9; drag.cs.forEach((c, n) => { const d = Math.abs(cx - c); if (d < bd) { bd = d; best = n; } }); return best; };
 document.addEventListener('pointerdown', e => {
-  const bar = e.target.closest && e.target.closest('#nav .bar'); if (!bar) return;
-  const b0 = bar.querySelector('button'); drag = { sx: e.clientX, moved: false, w: b0.getBoundingClientRect().width, hover: navIdx(e.clientX) };
+  const bar = e.target.closest && e.target.closest('#nav .bar'); if (!bar) { cancelDrag(); return; } cancelDrag(true);
+  const bs = [...bar.querySelectorAll('button')];
+  document.body.classList.add('busy');
+  drag = { id: e.pointerId, sx: e.clientX, moved: false, cs: bs.map(b => { const r = b.getBoundingClientRect(); return r.left + r.width / 2; }), offs: bs.map(b => b.offsetLeft), w: bs[0].offsetWidth, hover: Math.max(0, TABS.findIndex(a => a[0] === ui.tab)), tm: 0, last: 0 };
   try { bar.setPointerCapture(e.pointerId); } catch (er) {}
 });
+function dragTo(h) {
+  const d = drag; if (!d || h === d.hover && d.shown) return; d.hover = h; d.shown = true;
+  const ind = $('#nav .ind'); if (ind) { ind.style.width = d.w + 'px'; ind.style.transform = `translateX(${d.offs[h]}px) scale(1.1)`; ind.classList.add('drag'); }
+  try { navigator.vibrate && navigator.vibrate(5); } catch (er) {}
+  document.querySelectorAll('#nav .bar button').forEach((el, n) => { const was = el.classList.contains('on'); el.classList.toggle('on', n === h); if (n === h && !was) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } });
+  clearTimeout(d.tm);
+  if (TABS[h][0] !== ui.tab) d.tm = setTimeout(() => { if (drag === d) { d.last = Date.now(); go(TABS[h][0], true); } }, Math.max(0, 70 - (Date.now() - d.last)));
+}
 document.addEventListener('pointermove', e => {
-  if (!drag) return; if (!drag.moved && Math.abs(e.clientX - drag.sx) < 8) return; drag.moved = true;
-  const bar = $('#nav .bar'); const br = bar.getBoundingClientRect(); const x = Math.min(Math.max(e.clientX - br.left - drag.w / 2, 0), br.width - drag.w); placeInd(true, x);
-  const h = navIdx(e.clientX); if (h !== drag.hover) { drag.hover = h; try { navigator.vibrate && navigator.vibrate(6); } catch (er) {} go(TABS[h][0], true); }
+  if (!drag) return; if (!drag.moved && Math.abs(e.clientX - drag.sx) < 8) return;
+  if (!drag.moved) { drag.moved = true; document.body.classList.add('dragging'); }
+  const h = dragIdx(e.clientX); if (h !== drag.hover || !drag.shown) dragTo(h);
 });
-function endDrag(e) { if (!drag) return; const d = drag; drag = null; if (!d.moved && e && e.type === 'pointerup') go(TABS[navIdx(e.clientX)][0]); placeInd(false); }
+function cancelDrag(quiet) {
+  if (!drag) return; const d = drag; drag = null; clearTimeout(d.tm);
+  document.body.classList.remove('dragging'); if (!quiet) { placeInd(false); document.body.classList.remove('busy'); }
+}
+window.addEventListener('blur', () => cancelDrag()); addEventListener('pagehide', () => cancelDrag());
+const fixInd = () => { if (drag) return; const i = $('#nav .ind'); if (i) i.style.transition = 'none'; placeInd(false); if (i) { void i.offsetWidth; i.style.transition = ''; } };
+window.addEventListener('resize', fixInd); window.addEventListener('pageshow', () => { fixInd(); setTimeout(fixInd, 300); }); window.addEventListener('focus', () => { fixInd(); setTimeout(fixInd, 300); });
+document.addEventListener('visibilitychange', () => { cancelDrag(); if (!document.hidden) { setTimeout(() => placeInd(false), 120); setTimeout(() => placeInd(false), 500); } });
+function endDrag(e) {
+  if (!drag) return; if (e && e.pointerId != null && drag.id != null && e.pointerId !== drag.id) return; const d = drag; drag = null; clearTimeout(d.tm);
+  if (!d.moved && e && e.type === 'pointerup') go(TABS[navIdx(e.clientX)][0]); else if (d.moved) go(TABS[d.hover][0], true);
+  document.body.classList.remove('dragging'); placeInd(false); setTimeout(() => { if (!drag) document.body.classList.remove('busy'); }, 200);
+}
 document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
 
 /* ---------- settings bubble overlay ---------- */
 function gearOrigin() { const g = $('#gear'); const r = g ? g.getBoundingClientRect() : { left: innerWidth - 40, top: 30, width: 0, height: 0 }; return [r.left + r.width / 2, r.top + r.height / 2]; }
+let moreT = 0, moreTm = 0;
+const moreHTML = () => `<div class="wrap">${vMore()}</div>`;
+const bubbleR = (x, y) => Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 24;
+function setGearIcon() { const g = $('#gear'); if (g) g.innerHTML = I(ui.more ? 'x' : 'gear'); }
+function bubble(x, y, R, grow) {
+  const D = 160, k = (2 * R) / D; const b = document.createElement('div'); b.className = 'bubble'; b.style.cssText = `left:${x - D / 2}px;top:${y - D / 2}px;width:${D}px;height:${D}px;transform:scale(${grow ? 0.05 : k})`;
+  if (!grow) b.classList.add('out'); document.body.appendChild(b); b.getBoundingClientRect();
+  requestAnimationFrame(() => { b.style.transform = `scale(${grow ? k : 0.05})`; });
+  setTimeout(() => b.remove(), 650);
+}
 function openMore() {
-  if (ui.more) return; if (sheetOpen()) closeSheet(); ui.more = true; const [x, y] = gearOrigin(); const m = $('#more');
-  m.innerHTML = `<div class="wrap">${vMore()}</div>`; m.scrollTop = 0; m.classList.add('open'); $('#nav').classList.add('hide'); document.body.classList.add('nonav'); renderHeader(); storageInfo();
-  const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 20;
-  if (m.animate) m.animate([{ clipPath: `circle(8px at ${x}px ${y}px)` }, { clipPath: `circle(${R}px at ${x}px ${y}px)` }], { duration: 480, easing: 'cubic-bezier(.22,.8,.2,1)' });
+  if (ui.more) return; if (sheetOpen()) closeSheet(); ui.more = true; moreT = Date.now(); const [x, y] = gearOrigin(); const m = $('#more');
+  clearTimeout(moreTm); m.classList.remove('closing', 'in');
+  if (!m.firstElementChild) { m.innerHTML = moreHTML(); storageInfo(); }
+  m.scrollTop = 0; document.body.classList.add('busy'); m.classList.add('open', 'anim');
+  $('#nav').classList.add('hide'); document.body.classList.add('nonav'); setGearIcon();
+  bubble(x, y, bubbleR(x, y), true); requestAnimationFrame(() => { if (ui.more) m.classList.add('in'); });
+  moreTm = setTimeout(() => { m.classList.remove('anim'); document.body.classList.remove('busy'); }, 520);
 }
 function closeMore() {
-  if (!ui.more) return; ui.more = false; const [x, y] = gearOrigin(); const m = $('#more'); const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 20;
-  $('#nav').classList.remove('hide'); document.body.classList.remove('nonav'); renderHeader();
-  const fin = () => { m.classList.remove('open'); m.innerHTML = ''; };
-  if (m.animate) { const a = m.animate([{ clipPath: `circle(${R}px at ${x}px ${y}px)` }, { clipPath: `circle(8px at ${x}px ${y}px)` }], { duration: 340, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }); a.onfinish = fin; setTimeout(fin, 420); } else fin();
+  if (!ui.more) return; ui.more = false; moreT = Date.now(); const [x, y] = gearOrigin(); const m = $('#more');
+  clearTimeout(moreTm); document.body.classList.remove('nonav'); setGearIcon(); setTimeout(() => { if (!ui.more) { $('#nav').classList.remove('hide'); placeInd(false); } }, 90);
+  document.body.classList.add('busy'); m.classList.add('anim'); m.classList.remove('in'); m.classList.add('closing'); bubble(x, y, bubbleR(x, y), false);
+  moreTm = setTimeout(() => { if (!ui.more) m.classList.remove('open', 'closing', 'anim'); document.body.classList.remove('busy'); }, 360);
 }
+const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 300));
+function segPlace(seg, anim) { const on = seg.querySelector('button.on'), ind = seg.querySelector('.ind'); if (!on || !ind || !on.offsetWidth) return; ind.style.transition = anim ? '' : 'none'; ind.style.width = on.offsetWidth + 'px'; ind.style.height = on.offsetHeight + 'px'; ind.style.transform = `translate(${on.offsetLeft}px,${on.offsetTop}px)`; if (!anim) { ind.offsetWidth; ind.style.transition = ''; } }
+const segAll = () => document.querySelectorAll('#more .seg').forEach(g => segPlace(g, false));
+function segPick(el) { const g = el && el.closest('.seg'); if (!g) return; g.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); segPlace(g, true); const ic = el.querySelector('svg'); if (ic) { ic.classList.remove('pop'); ic.getBoundingClientRect(); ic.classList.add('pop'); } }
+function warmMore() {
+  try {
+    const m = $('#more'); if (!m || ui.more || sheetOpen()) return; prebuildMore();
+    const [x, y] = gearOrigin(); const b = document.createElement('div'); b.className = 'bubble'; b.style.cssText = `left:${x - 80}px;top:${y - 80}px;width:160px;height:160px;opacity:.01;transform:scale(1.2);transition:none`; document.body.appendChild(b);
+    m.style.transition = 'none'; m.style.opacity = '0.01'; m.classList.add('open', 'anim');
+    requestAnimationFrame(() => requestAnimationFrame(() => { m.classList.remove('open', 'anim'); m.style.transition = ''; m.style.opacity = ''; b.remove(); }));
+  } catch (e) {}
+}
+function prebuildMore() { const m = $('#more'); if (m && !m.firstElementChild) { m.innerHTML = moreHTML(); storageInfo(); } segAll(); }
 
 /* ---------- HOME ---------- */
 function weekCount() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 1) % 7)); return S.history.filter(h => new Date(h.date) >= d).length; }
@@ -303,6 +462,7 @@ function vHome() {
   ${S.active ? `<div class="glass card" style="border-color:rgba(94,242,160,.5)"><div class="row between"><div><span class="pill g">● ${t('inProgress')}</span><h3 style="margin-top:6px">${esc(S.active.name)}</h3></div><button class="btn pri" data-a="resume">${t('resume')}</button></div></div>`
     : `<div class="glass card"><div class="row between"><div><h3>${t('startEmpty')}</h3><div class="mut sm">${t('offlineNote')}</div></div><button class="btn pri" data-a="startEmpty">${I('play')}</button></div></div>`}
   <div class="grid3" style="margin-bottom:14px"><div class="glass stat"><b class="g num">${N(weekCount())}</b><span>${t('week')}</span></div><div class="glass stat"><b class="p num">${N(streak())}</b><span>${t('streak')}</span></div><div class="glass stat"><b class="num">${N(S.history.length)}</b><span>${t('workouts')}</span></div></div>
+  ${cupsCard()}
   <div class="glass card" data-a="goTab" data-t="food"><div class="row between"><h3>${t('food')} · ${t('today')}</h3><span class="mut sm num"><span class="ltr">${N(Math.round(tot.k))} / ${N(gk)}</span> ${t('kcal')}</span></div><div class="mbar" style="margin:12px 0 10px"><i style="width:${pct}%;background:linear-gradient(90deg,var(--p),var(--g))"></i></div>${macroLine(tot)}</div>
   ${last ? `<div class="glass card" data-a="goTab" data-t="prog"><div class="row between"><h3>${t('weightLog')}</h3><span class="num"><b class="g">${N(last.w)}</b> ${t('kg')}</span></div></div>` : ''}
   ${S.history.length ? `<h2>${t('history')}</h2>${S.history.slice(-2).reverse().map(histCard).join('')}` : ''}
@@ -335,7 +495,7 @@ function newItem(id) {
 const cur = m => m === 'live' ? S.active : ui.draft;
 function cardHTML(it, i, mode) {
   const e = exOf(it.ex); const live = mode === 'live';
-  return `<div class="glass exc" data-m="${mode}" data-ix="${i}"><div class="row between"><div class="row grow" style="min-width:0"><div class="thumb" data-a="exinfo" data-id="${e.id}">${thumb(e.m)}</div><div class="grow"><h3 class="ell">${esc(exName(e))}</h3><div class="mut xs">${mName(e.m)} · ${qName(e.q)}</div></div></div><button class="ibtn gb sm2" data-a="rmEx" data-m="${mode}" data-i="${i}">${I('trash')}</button></div>
+  return `<div class="glass exc" data-m="${mode}" data-ix="${i}"><div class="row between"><div class="row grow" style="min-width:0"><div class="thumb" data-a="exinfo" data-id="${e.id}">${thumb(e.m)}${exImg(e.id)}</div><div class="grow"><h3 class="ell">${esc(exName(e))}</h3><div class="mut xs">${mName(e.m)} · ${qName(e.q)}</div></div></div><button class="ibtn gb sm2" data-a="rmEx" data-m="${mode}" data-i="${i}">${I('trash')}</button></div>
   <div class="setrow head ${live ? '' : 'plan'}"><span>#</span><span>${t('weight')} (${t('kg')})</span><span>${t('reps')}</span><span>${t('rest')}</span>${live ? '<span></span>' : ''}</div>
   ${it.sets.map((s, j) => `<div class="setrow ${live ? '' : 'plan'} ${s.done ? 'done' : ''}"><button class="setn" data-a="setOpt" data-m="${mode}" data-x="${i}" data-y="${j}">${N(j + 1)}</button><input class="sin" type="number" inputmode="decimal" step="0.5" min="0" value="${s.w || ''}" placeholder="0" data-i="w" data-m="${mode}" data-x="${i}" data-y="${j}"><input class="sin" type="number" inputmode="numeric" min="0" value="${s.r || ''}" placeholder="0" data-i="r" data-m="${mode}" data-x="${i}" data-y="${j}"><button class="restb num" data-a="rest" data-m="${mode}" data-x="${i}" data-y="${j}">${fmt(s.rest)}</button>${live ? `<button class="chk ${s.done ? 'on' : ''}" data-a="chk" data-x="${i}" data-y="${j}"><svg viewBox="0 0 24 24"><path d="${ic.check}"/></svg></button>` : ''}</div>`).join('')}
   <div class="row" style="margin-top:10px"><button class="btn gl sm3 grow" data-a="addSet" data-m="${mode}" data-i="${i}">${t('addSet')}</button><button class="btn gl sm3 grow" data-a="rmSet" data-m="${mode}" data-i="${i}">${t('rmSet')}</button></div></div>`;
@@ -353,12 +513,12 @@ function vPlanEdit() {
   const d = ui.draft;
   return `<div class="back-row"><button class="ibtn glass" data-a="draftBack">${I('back')}</button><h1>${d.isNew ? t('newPlan') : t('edit')}</h1></div>
   <label class="f">${t('planName')}</label><input class="inp" id="planName" value="${esc(d.name)}" placeholder="${t('planNamePh')}" data-i="pname" style="margin-bottom:14px">
-  ${itemsHTML(d, 'plan')}<button class="btn gl block" data-a="pick" data-m="plan" style="margin-bottom:10px">${I('plus')} ${t('addEx')}</button><button class="btn pri block" data-a="savePlan">${t('savePlan')}</button>`;
+  ${d.items.length ? `<div class="faint xs hint">${X('اضغط على رقم المجموعة لتحريكها أو نسخها أو مسحها', 'Tap a set number to move, copy or delete it')}</div>` : ''}${itemsHTML(d, 'plan')}<button class="btn gl block" data-a="pick" data-m="plan" style="margin-bottom:10px">${I('plus')} ${t('addEx')}</button><button class="btn pri block" data-a="savePlan">${t('savePlan')}</button>`;
 }
 function vLive() {
   const a = S.active;
   return `<div class="back-row"><button class="ibtn glass" data-a="liveBack">${I('back')}</button><div class="grow"><h1 class="ell">${esc(a.name)}</h1><div class="mut sm num" id="elapsed"></div></div></div>
-  ${itemsHTML(a, 'live')}<button class="btn gl block" data-a="pick" data-m="live" style="margin-bottom:10px">${I('plus')} ${t('addEx')}</button>
+  ${a.items.length ? `<div class="faint xs hint">${X('اضغط على رقم المجموعة لتحريكها أو نسخها أو مسحها', 'Tap a set number to move, copy or delete it')}</div>` : ''}${itemsHTML(a, 'live')}<button class="btn gl block" data-a="pick" data-m="live" style="margin-bottom:10px">${I('plus')} ${t('addEx')}</button>
   <button class="btn pri block" data-a="finish">${t('finish')}</button><button class="btn danger block" style="margin-top:10px" data-a="discard">${t('discard')}</button>`;
 }
 function liveStat() { const e = $('#elapsed'); if (e && S.active) { const ns = S.active.items.reduce((x, it) => x + it.sets.filter(s => s.done).length, 0); e.textContent = fmt((Date.now() - S.active.start) / 1000) + ' · ' + N(ns) + ' ' + t('sets') + ' ✓'; } }
@@ -381,7 +541,7 @@ function finishWorkout() {
 function pickList() {
   const q = ui.pickQ.trim().toLowerCase(); const o = cur(ui.pickMode); const have = new Set(o ? o.items.map(i => i.ex) : []);
   const list = EXALL.filter(e => (ui.pickM === 'all' || e.m === ui.pickM) && (!q || e.ar.includes(q) || e.en.toLowerCase().includes(q)));
-  return list.slice(0, 80).map(e => `<button class="exrow glass" data-a="pickAdd" data-id="${e.id}"><div class="thumb">${thumb(e.m)}</div><div class="grow"><b class="ell" style="display:block">${esc(exName(e))}</b><span class="mut xs">${mName(e.m)} · ${qName(e.q)}</span></div>${have.has(e.id) ? `<span class="g">${I('check')}</span>` : `<span class="g">${I('plus')}</span>`}</button>`).join('') || `<div class="empty">${t('noExFound')}</div>`;
+  return list.slice(0, 80).map(e => `<button class="exrow glass" data-a="pickAdd" data-id="${e.id}"><div class="thumb">${thumb(e.m)}${exImg(e.id)}</div><div class="grow"><b class="ell" style="display:block">${esc(exName(e))}</b><span class="mut xs">${mName(e.m)} · ${qName(e.q)}</span></div>${have.has(e.id) ? `<span class="g">${I('check')}</span>` : `<span class="g">${I('plus')}</span>`}</button>`).join('') || `<div class="empty">${t('noExFound')}</div>`;
 }
 function openPicker(mode) {
   ui.pickMode = mode; ui.pickQ = ''; ui.pickM = 'all';
@@ -394,7 +554,7 @@ function chipsM(act, on) { return `<button class="chip ${on === 'all' ? 'on' : '
 function exList() {
   const q = ui.exQ.trim().toLowerCase();
   const list = EXALL.filter(e => (ui.exM === 'all' || e.m === ui.exM) && (ui.exE === 'all' || e.q === ui.exE) && (!q || e.ar.includes(q) || e.en.toLowerCase().includes(q)));
-  return { list, html: list.slice(0, ui.exN).map(e => `<button class="exrow glass" data-a="exinfo" data-id="${e.id}"><div class="thumb">${thumb(e.m)}</div><div class="grow"><b class="ell" style="display:block">${esc(exName(e))}</b><span class="mut xs">${mName(e.m)} · ${qName(e.q)}</span></div>${bestW(e.id) ? `<span class="pill g num">${N(bestW(e.id))} ${t('kg')}</span>` : ''}</button>`).join('') || `<div class="empty"><div class="big">🔍</div>${t('noExFound')}</div>` };
+  return { list, html: list.slice(0, ui.exN).map(e => `<button class="exrow glass" data-a="exinfo" data-id="${e.id}"><div class="thumb">${thumb(e.m)}${exImg(e.id)}</div><div class="grow"><b class="ell" style="display:block">${esc(exName(e))}</b><span class="mut xs">${mName(e.m)} · ${qName(e.q)}</span></div>${bestW(e.id) ? `<span class="pill g num">${N(bestW(e.id))} ${t('kg')}</span>` : ''}</button>`).join('') || `<div class="empty"><div class="big">🔍</div>${t('noExFound')}</div>` };
 }
 function vEx() {
   const r = exList();
@@ -406,10 +566,14 @@ function vEx() {
 }
 function exSheet(id) {
   const e = exOf(id); const tips = D.TIPS[e.m] || D.TIPS.full; const ls = lastSets(id); const bw = bestW(id);
-  return `<div class="grab"></div><div class="row between"><div class="grow"><h2 style="margin:4px 0 0">${esc(exName(e))}</h2><div class="mut sm">${esc(isAr() ? e.en : e.ar)}</div></div><button class="ibtn gb sm2" data-a="close">${I('x')}</button></div>
+  return `<div class="grab"></div><div class="row between"><div class="grow"><h2 style="margin:4px 0 0">${esc(exName(e))}</h2><div class="mut sm">${esc(exAlt(e))}</div></div><button class="ibtn gb sm2" data-a="close">${I('x')}</button></div>
+  ${EXI.url[id] ? `<div class="exhero" data-a="zoom" data-id="${id}"><img alt="" src="${EXI.url[id]}"></div>` : ''}
+  <div class="row" style="margin-top:10px;gap:8px"><button class="btn gl sm3 grow" data-a="exiGet" data-id="${id}">${EXI.url[id] ? X('إعادة تحميل الصورة', 'Reload photo') : X('📷 تحميل صورة التمرين', '📷 Download exercise photo')}</button>${EXI.url[id] ? `<button class="btn danger sm3" data-a="exiDel" data-id="${id}">${I('x')}</button>` : ''}</div>
+  <button class="btn gl sm3 block" style="margin-top:8px" data-a="yt" data-id="${id}">▶ ${X('شوف الفيديو على يوتيوب', 'Watch on YouTube')}</button>
   <div class="mapwrap" style="margin:12px 0">${bodySVG([e.m], e.s)}<div class="row" style="justify-content:center;gap:16px;margin-top:6px;flex-wrap:wrap"><span class="sm"><b class="g">●</b> ${t('primary')}: ${mName(e.m)}</span>${e.s.length ? `<span class="sm"><b class="p">●</b> ${t('secondary')}: ${e.s.map(mName).join('، ')}</span>` : ''}</div></div>
   <div class="row" style="margin-bottom:6px"><span class="pill">${qName(e.q)}</span>${bw ? `<span class="pill g num">${t('myBest')}: ${N(bw)} ${t('kg')}</span>` : ''}</div>
   ${ls ? `<div class="mut sm num">${t('lastTime')}: ${ls.map(s => N(s.w) + '×' + N(s.r)).join('  ·  ')}</div>` : `<div class="faint sm">${t('noHist')}</div>`}
+  ${exStatsHTML(id)}
   <h2>${t('howto')}</h2>${tips.map((x, i) => `<div class="tip"><i>${N(i + 1)}</i><span>${L(x)}</span></div>`).join('')}
   <h2>${t('video')}</h2><div id="vbox">${videoBoxInit(e)}</div>
   <div class="col" style="margin-top:18px">${S.active ? `<button class="btn pri block" data-a="addToLive" data-id="${id}">${t('addToWorkout')}</button>` : ''}${S.plans.length ? `<button class="btn pur block" data-a="addToPlanMenu" data-id="${id}">${t('addToPlan')}</button>` : ''}</div>`;
@@ -434,12 +598,19 @@ async function downloadVideos(ids, onProg) {
 const foodAll = () => D.FOODS.concat(S.customFoods);
 const foodOf = id => foodAll().find(f => f.id === id);
 const fName = f => isAr() ? f.ar : f.en;
+const nrm = x => String(x).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652]/g, '');
 function foodList() {
-  const q = ui.fQ.trim().toLowerCase(); let l = foodAll().filter(f => (ui.fC === 'all' || f.c === ui.fC) && (!q || f.ar.includes(q) || f.en.toLowerCase().includes(q)));
+  const q = ui.fQ.trim().toLowerCase(); let l = foodAll().filter(f => (ui.fC === 'all' || f.c === ui.fC) && (!q || nrm(f.ar).includes(nrm(q)) || f.en.toLowerCase().includes(q)));
   const key = { k: 'k', p: 'p', c: 'cb', f: 'f' }[ui.fS]; return l.slice().sort((a, b) => b[key] - a[key]);
 }
 function foodRows(l, n, act = 'foodPick') {
-  return l.slice(0, n).map(f => `<button class="foodrow glass" data-a="${act}" data-id="${f.id}"><div class="femo">${f.e || '🍽️'}</div><div class="grow"><b class="ell" style="display:block">${esc(fName(f))}</b><div class="mac num ltr"><span>P ${N(f.p)}</span><span>C ${N(f.cb)}</span><span>F ${N(f.f)}</span></div></div><div style="text-align:end"><b class="num">${N(Math.round(f.k))}</b><div class="xs mut">${t('kcalShort')}</div></div></button>`).join('');
+  return l.slice(0, n).map(f => `<button class="foodrow glass" data-a="${act}" data-id="${f.id}"><div class="femo">${f.e || '🍽️'}</div><div class="grow"><b class="ell" style="display:block">${f.ap ? '≈ ' : ''}${esc(fName(f))}</b><div class="mac num ltr"><span>P ${N(f.p)}</span><span>C ${N(f.cb)}</span><span>F ${N(f.f)}</span></div></div><div style="text-align:end"><b class="num">${N(Math.round(f.k))}</b><div class="xs mut">${t('kcalShort')}</div></div></button>`).join('');
+}
+const waterOf = day => (S.water && S.water[day]) || 0;
+const waterStep = () => Math.max(10, +S.waterStep || 250);
+function waterCard(day) {
+  const g = S.goals.water || 2500, v = waterOf(day), st = waterStep();
+  return `<div class="glass card wcard"><div class="row between"><div><div class="mut sm">💧 ${X('الميّة', 'Water')}</div><div style="font-size:26px;font-weight:800" class="num">${N(v)}<span class="mut sm ltr"> / ${N(g)} ${X('مل', 'ml')}</span></div></div><button class="ibtn glass" data-a="waterSet" aria-label="settings">${I('gear')}</button></div><div class="mbar" style="margin:10px 0 12px"><i style="width:${Math.min(100, v / g * 100)}%;background:linear-gradient(90deg,#38bdf8,var(--g))"></i></div><div class="row" style="gap:8px"><button class="btn gl sm3 grow ltr" data-a="water" data-v="${-st}">− ${N(st)}</button><button class="btn pri sm3 grow ltr" data-a="water" data-v="${st}">+ ${N(st)}</button><button class="btn gl sm3 grow" data-a="waterCustom">${X('كمية تانية', 'Custom')}</button></div></div>`;
 }
 function vFood() {
   const day = ui.day; const ents = S.food[day] || []; const tot = dayTotals(day); const g = S.goals; const left = g.kcal - tot.k;
@@ -447,10 +618,11 @@ function vFood() {
   const dayLabel = day === today() ? t('today') : tfmt(day + 'T12:00', { weekday: 'short', day: 'numeric', month: 'short' });
   return `<h1>${t('food')}</h1>
   <div class="row between" style="margin-bottom:10px"><button class="ibtn glass" data-a="dayMove" data-d="-1" style="${isAr() ? 'transform:scaleX(-1)' : ''}">${I('back')}</button><b>${dayLabel}</b><button class="ibtn glass" data-a="dayMove" data-d="1" style="${isAr() ? '' : 'transform:scaleX(-1)'}">${I('back')}</button></div>
-  <div class="glass card"><div class="row between"><div><div class="mut sm">${t('eaten')}</div><div style="font-size:34px;font-weight:800" class="num">${N(Math.round(tot.k))}<span class="mut sm ltr"> / ${N(g.kcal)}</span></div></div><div style="text-align:end"><div class="mut sm">${left >= 0 ? t('left') : '+'}</div><b class="num ${left >= 0 ? 'g' : 'p'}" style="font-size:22px">${N(Math.abs(Math.round(left)))}</b></div></div>
+  <div class="glass card" id="kcard"><div class="row between"><div><div class="mut sm">${t('eaten')}</div><div style="font-size:34px;font-weight:800" class="num">${N(Math.round(tot.k))}<span class="mut sm ltr"> / ${N(g.kcal)}</span></div></div><div style="text-align:end"><div class="mut sm">${left >= 0 ? t('left') : '+'}</div><b class="num ${left >= 0 ? 'g' : 'p'}" style="font-size:22px">${N(Math.abs(Math.round(left)))}</b></div></div>
   <div class="mbar" style="margin:10px 0 14px"><i style="width:${Math.min(100, tot.k / g.kcal * 100)}%;background:linear-gradient(90deg,var(--p),var(--g))"></i></div>
   <div class="col" style="gap:9px"><div><div class="row between xs"><span class="g">${t('protein')}</span><span class="num ltr">${N(Math.round(tot.p))} / ${N(g.p)}g</span></div>${bar(tot.p, g.p, 'var(--g)')}</div><div><div class="row between xs"><span class="p">${t('carbs')}</span><span class="num ltr">${N(Math.round(tot.c))} / ${N(g.c)}g</span></div>${bar(tot.c, g.c, 'var(--p)')}</div><div><div class="row between xs"><span style="color:var(--warn)">${t('fat')}</span><span class="num ltr">${N(Math.round(tot.f))} / ${N(g.f)}g</span></div>${bar(tot.f, g.f, 'var(--warn)')}</div></div></div>
-  <div class="row"><button class="btn pri grow" data-a="foodBrowse">${I('plus')} ${t('addFood')}</button><button class="btn gl grow" data-a="calc">${t('calc')}</button></div>
+  <div class="row" style="margin-bottom:14px"><button class="btn pri grow" data-a="foodBrowse">${t('addFood')}</button><button class="btn gl grow" data-a="calc">${X('الحاسبة', 'Calc')}</button><button class="btn gl grow" data-a="goals">${X('أهدافي', 'Goals')}</button></div>
+  ${waterCard(day)}
   <h2>${t('mealTotal')}</h2>
   ${ents.length ? ents.map((e, i) => { const f = foodOf(e.id); if (!f) return ''; const m = e.g / 100; return `<div class="foodrow glass"><div class="femo">${f.e || '🍽️'}</div><div class="grow"><b class="ell" style="display:block">${esc(fName(f))}</b><div class="mut xs num ltr">${N(e.g)} g · P ${N(rnd(f.p * m))} · C ${N(rnd(f.cb * m))} · F ${N(rnd(f.f * m))}</div></div><b class="num">${N(Math.round(f.k * m))}</b><button class="ibtn gb sm2" data-a="foodDel" data-i="${i}">${I('x')}</button></div>`; }).join('') : `<div class="glass card"><div class="empty"><div class="big">🍽️</div>${t('noFood')}</div></div>`}
   <div class="glass card" style="margin-top:14px"><h3>${t('guideT')}</h3><p class="mut sm" style="margin:8px 0 0">${L(T.guide)}</p></div>`;
@@ -468,7 +640,7 @@ function fBrowseInner() {
 }
 function foodAmount(id) {
   const f = foodOf(id); const sv = f.sv || [100, t('perServ'), t('perServ')];
-  openSheet(`<div class="grab"></div><div class="row"><div class="femo">${f.e || '🍽️'}</div><div class="grow"><h2 style="margin:0">${esc(fName(f))}</h2><div class="mut sm num ltr">${N(f.k)} ${t('kcalShort')} · P ${N(f.p)} · C ${N(f.cb)} · F ${N(f.f)} / 100g</div></div></div>
+  openSheet(`<div class="grab"></div><div class="row"><div class="femo">${f.e || '🍽️'}</div><div class="grow"><h2 style="margin:0">${esc(fName(f))}</h2><div class="mut sm num ltr">${N(f.k)} ${t('kcalShort')} · P ${N(f.p)} · C ${N(f.cb)} · F ${N(f.f)} / 100g</div>${f.ap ? `<div class="xs" style="color:var(--warn);margin-top:2px">≈ ${t('approx')}</div>` : ''}</div></div>
   <label class="f">${t('grams')}</label><input class="inp" id="gIn" type="number" inputmode="decimal" value="${sv[0]}" data-i="gIn" data-id="${id}"><div class="chips" style="margin-top:8px">${[50, 100, 150, 200, 300].map(g => `<button class="chip" data-a="gSet" data-g="${g}">${N(g)}g</button>`).join('')}<button class="chip" data-a="gSet" data-g="${sv[0]}">1 ${isAr() ? sv[1] : sv[2]} (${N(sv[0])}g)</button></div>
   <div class="glass card tight" id="gPrev" style="margin-top:6px"></div><button class="btn pri block" data-a="foodAdd" data-id="${id}">${t('addFood')}</button>`, 'amount'); gPrev(id);
 }
@@ -478,7 +650,7 @@ function calcSheet() {
   openSheet(`<div class="grab"></div><div class="row between"><h2 style="margin:4px 0">${t('calc')}</h2><button class="ibtn gb sm2" data-a="close">${I('x')}</button></div>
   <div class="grid2"><div><label class="f">${t('sex')}</label><select class="inp" id="cSex"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>${t('male')}</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>${t('female')}</option></select></div><div><label class="f">${t('age')}</label><input class="inp" id="cAge" type="number" inputmode="numeric" value="${p.age}"></div>
   <div><label class="f">${t('bodyW')}</label><input class="inp" id="cW" type="number" inputmode="decimal" value="${lastB.w || ''}"></div><div><label class="f">${t('height')}</label><input class="inp" id="cH" type="number" inputmode="numeric" value="${lastB.h || ''}"></div></div>
-  <label class="f">${t('activity')}</label><select class="inp" id="cAct">${[[1.2, 'a1'], [1.375, 'a2'], [1.55, 'a3'], [1.725, 'a4']].map(([v, k]) => `<option value="${v}" ${+p.act === v ? 'selected' : ''}>${t(k)}</option>`).join('')}</select>
+  <label class="f">${t('activity')}</label><select class="inp" id="cAct">${[[1.2, 'a1'], [1.375, 'a2'], [1.55, 'a3'], [1.725, 'a4'], [1.9, 'a5']].map(([v, k]) => `<option value="${v}" ${+p.act === v ? 'selected' : ''}>${t(k)}</option>`).join('')}</select>
   <label class="f">${t('goal')}</label><select class="inp" id="cGoal"><option value="cut" ${p.goal === 'cut' ? 'selected' : ''}>${t('gCut')}</option><option value="keep" ${p.goal === 'keep' ? 'selected' : ''}>${t('gKeep')}</option><option value="bulk" ${p.goal === 'bulk' ? 'selected' : ''}>${t('gBulk')}</option></select>
   <button class="btn pur block" style="margin-top:14px" data-a="calcGo">${t('calc')}</button><div id="cRes"></div>`, 'calc');
 }
@@ -486,9 +658,26 @@ function calcGo() {
   const sex = $('#cSex').value, age = +$('#cAge').value, w = +$('#cW').value, h = +$('#cH').value, act = +$('#cAct').value, goal = $('#cGoal').value;
   if (!(age > 0 && w > 0 && h > 0)) { toast(t('noData')); return; }
   S.profile = { sex, age, act, goal };
-  const bmr = 10 * w + 6.25 * h - 5 * age + (sex === 'm' ? 5 : -161); let k = bmr * act; k += goal === 'cut' ? -450 : goal === 'bulk' ? 350 : 0; k = Math.round(k / 10) * 10;
-  const p = Math.round(w * (goal === 'cut' ? 2.2 : 1.9)), f = Math.round(w * 0.9), c = Math.max(0, Math.round((k - p * 4 - f * 9) / 4));
-  $('#cRes').innerHTML = `<div class="glass card" style="margin-top:14px"><h3>${t('suggested')}</h3><div style="font-size:34px;font-weight:800" class="num g">${N(k)} <span class="mut sm">${t('kcal')}</span></div>${macroLine({ p, c, f })}<button class="btn pri block" style="margin-top:12px" data-a="calcApply" data-k="${k}" data-p="${p}" data-c="${c}" data-f="${f}">${t('apply')}</button></div>`; save();
+  const r = calcTargets({ sex, age, w, h, act, goal });
+  $('#cRes').innerHTML = `<div class="glass card" style="margin-top:14px"><h3>${t('suggested')}</h3><div style="font-size:34px;font-weight:800" class="num g">${N(r.k)} <span class="mut sm">${t('kcal')}</span></div>${macroLine({ p: r.p, c: r.c, f: r.f })}<div class="mut sm" style="margin-top:6px">💧 ${N(r.water)} ${X('مل ميّة في اليوم', 'ml water / day')}</div><div class="mut xs" style="margin-top:8px;line-height:1.6">${X('احتياجك للحفاظ على الوزن', 'Maintenance')}: ${N(r.tdee)} ${t('kcal')} · ${X('السعرات الأساسية (BMR)', 'BMR')}: ${N(r.bmr)}<br>${X('الحساب: معادلة Mifflin-St Jeor × معامل النشاط، النقص/الزيادة كنسبة من احتياجك، البروتين حسب توصيات ISSN. دي أرقام استرشادية مش بديل لأخصائي تغذية.', 'Mifflin-St Jeor × activity factor; deficit/surplus as % of maintenance; protein per ISSN. Estimates, not medical advice.')}</div><button class="btn pri block" style="margin-top:12px" data-a="calcApply" data-k="${r.k}" data-p="${r.p}" data-c="${r.c}" data-f="${r.f}" data-w="${r.water}">${t('apply')}</button></div>`; save();
+}
+/* goals from body data (Mifflin-St Jeor; protein per ISSN; fat 25% kcal; water ≈ EFSA/IOM range) */
+function calcTargets({ sex, age, w, h, act, goal }) {
+  const bmr = 10 * w + 6.25 * h - 5 * age + (sex === 'm' ? 5 : -161), tdee = bmr * act;
+  let k = tdee * (goal === 'cut' ? 0.8 : goal === 'bulk' ? 1.1 : 1);
+  k = Math.max(k, sex === 'm' ? 1500 : 1200); if (goal === 'cut') k = Math.min(k, tdee);
+  k = Math.round(k / 10) * 10;
+  const p = Math.round(w * (goal === 'cut' ? 2.2 : 1.8)), f = Math.round(Math.max(w * 0.7, k * 0.25 / 9)), c = Math.max(0, Math.round((k - p * 4 - f * 9) / 4));
+  let water = w * 33 + (act >= 1.9 ? 550 : act >= 1.725 ? 400 : act >= 1.55 ? 250 : 0); water = Math.min(4500, Math.max(sex === 'm' ? 2000 : 1600, water)); water = Math.round(water / 50) * 50;
+  return { k, p, c, f, water, bmr: Math.round(bmr), tdee: Math.round(tdee) };
+}
+function goalsSheet() {
+  const g = S.goals; const row = (id, lb, v, u) => `<div><label class="f">${lb}</label><div class="row" style="gap:8px"><input class="inp grow" id="${id}" type="number" inputmode="numeric" value="${v}"><span class="mut sm" style="min-width:30px">${u}</span></div></div>`;
+  openSheet(`<div class="grab"></div><div class="row between"><h2 style="margin:4px 0">🎯 ${X('أهدافي', 'My goals')}</h2><button class="ibtn gb sm2" data-a="close">${I('x')}</button></div>
+  <div class="mut sm" style="margin-bottom:8px">${X('عدّل أي رقم بمزاجك، أو دوس "احسب تلقائي" وهيحسبهم من بياناتك.', 'Edit any number, or auto-calculate from your body data.')}</div>
+  <div class="grid2">${row('gK', t('kcal'), g.kcal, X('سعر', 'kcal'))}${row('gP', t('protein'), g.p, 'g')}${row('gC', t('carbs'), g.c, 'g')}${row('gF', t('fat'), g.f, 'g')}</div>
+  ${row('gW', '💧 ' + X('الميّة', 'Water'), g.water || 2500, X('مل', 'ml'))}
+  <div class="row" style="margin-top:14px"><button class="btn gl grow" data-a="calc">${X('احسب تلقائي', 'Auto-calculate')}</button><button class="btn pri grow" data-a="goalsSave">${X('حفظ', 'Save')}</button></div>`, 'goals');
 }
 
 /* ---------- PROGRESS ---------- */
@@ -505,6 +694,8 @@ function lineChart(pts) {
 }
 const dl = d => tfmt(d, { day: 'numeric', month: 'short' });
 function vProg() {
+  if (ui.hsub && ui.hsub.season) return vSeason(ui.hsub.season);
+  if (ui.hsub === 'cups') return vCups();
   if (ui.hsub === 'list') return vHistList();
   if (ui.hsub && ui.hsub.id) return vHistDetail(ui.hsub.id);
   const body = S.body; const last = body[body.length - 1]; const first = body[0]; const bmi = last && last.h ? last.w / Math.pow(last.h / 100, 2) : 0;
@@ -513,6 +704,7 @@ function vProg() {
   if (eid) exPts = S.history.map(h => { const it = h.items.find(x => x.ex === eid); if (!it) return null; return { y: Math.max(...it.sets.map(s => s.w)), l: dl(h.date), r: Math.max(...it.sets.map(s => e1rm(s.w, s.r))) }; }).filter(Boolean);
   return `<h1>${t('prog')}</h1>
   <div class="grid3" style="margin-bottom:14px"><div class="glass stat"><b class="num">${N(S.history.length)}</b><span>${t('workouts')}</span></div><div class="glass stat"><b class="g num">${N(Math.round(totVol / 1000 * 10) / 10)}k</b><span>${t('totalVol')} (${t('kg')})</span></div><div class="glass stat"><b class="p num">${N(streak())}</b><span>${t('streak')}</span></div></div>
+  ${cupsCard()}
   <button class="glass card row between" style="width:100%;text-align:start" data-a="histList"><div class="row"><span class="g">${I('hist')}</span><div><h3>${t('history')}</h3><div class="mut sm">${S.history.length ? N(S.history.length) + ' ' + t('workouts') : t('emptyHist')}</div></div></div><span class="mut" style="${isAr() ? '' : 'transform:scaleX(-1)'}">${I('back')}</span></button>
   <div class="glass card"><div class="row between"><h3>${t('weightLog')}</h3>${last ? `<b class="num"><span class="g">${N(last.w)}</span> ${t('kg')}</b>` : ''}</div>
   ${lineChart(body.map(b => ({ y: b.w, l: dl(b.ts || b.d) })))}
@@ -524,7 +716,7 @@ function vProg() {
 }
 function vHistList() {
   const hs = S.history.slice().reverse(); let cur = ''; let out = '';
-  hs.forEach(h => { const k = tfmt(h.date, { month: 'long', year: 'numeric' }); if (k !== cur) { cur = k; out += `<div class="hist-day">${k}</div>`; } out += histCard(h); });
+  hs.forEach(h => { const k = tfmt(h.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); if (k !== cur) { cur = k; out += `<div class="hist-day">${k}</div>`; } out += histCard(h); });
   return `<div class="back-row"><button class="ibtn glass" data-a="histBack">${I('back')}</button><h1>${t('history')}</h1></div>${out || `<div class="glass card"><div class="empty"><div class="big">📈</div>${t('emptyHist')}</div></div>`}`;
 }
 function vHistDetail(id) {
@@ -532,7 +724,7 @@ function vHistDetail(id) {
   return `<div class="back-row"><button class="ibtn glass" data-a="histBack">${I('back')}</button><div class="grow"><h1 class="ell">${esc(h.name)}</h1><div class="mut sm">${tfmt(h.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${new Date(h.date).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}</div></div></div>
   <div class="grid3" style="margin-bottom:14px"><div class="glass stat"><b class="num p">${durTxt(h.dur)}</b><span>${X('المدة', 'Duration')}</span></div><div class="glass stat"><b class="num">${N(setsOf(h))}</b><span>${t('sets')}</span></div><div class="glass stat"><b class="num g">${N(Math.round(volOf(h)))}</b><span>${t('kg')} ${t('vol')}</span></div></div>
   ${h.items.map(it => { const e = exOf(it.ex); const v = it.sets.reduce((a, s) => a + s.w * s.r, 0); const mx = Math.max(...it.sets.map(s => s.w));
-    return `<div class="glass card"><div class="row"><div class="thumb">${thumb(e.m)}</div><div class="grow"><h3 class="ell">${esc(exName(e))}</h3><div class="mut xs">${mName(e.m)} · ${N(it.sets.length)} ${t('sets')} · ${N(Math.round(v))} ${t('kg')}</div></div></div>
+    return `<div class="glass card"><div class="row"><div class="thumb">${thumb(e.m)}${exImg(e.id)}</div><div class="grow"><h3 class="ell">${esc(exName(e))}</h3><div class="mut xs">${mName(e.m)} · ${N(it.sets.length)} ${t('sets')} · ${N(Math.round(v))} ${t('kg')}</div></div></div>
     <div class="tbl h"><span>#</span><span>${t('weight')}</span><span>${t('reps')}</span><span>${t('rest')}</span></div>
     ${it.sets.map((s, j) => `<div class="tbl"><span class="setn" style="margin:auto;width:28px;height:28px">${N(j + 1)}</span><b class="${s.w === mx && mx > 0 ? 'g' : ''}">${N(s.w)} ${t('kg')}</b><b>${N(s.r)}</b><span class="mut">${s.rest ? fmt(s.rest) : '—'}</span></div>`).join('')}</div>`; }).join('')}
   <button class="btn pri block" data-a="repeatW" data-id="${h.id}">${I('play')} ${X('ابدأ نفس التمرين تاني', 'Start this workout again')}</button>`;
@@ -540,18 +732,42 @@ function vHistDetail(id) {
 
 /* ---------- SETTINGS (overlay) ---------- */
 function vMore() {
-  const th = S.theme || 'dark';
+  const th = S.theme || 'auto';
   return `<h1 style="margin-top:0">${t('more')}</h1>
   <div class="glass card"><div class="row"><div class="logo" style="background:linear-gradient(135deg,#7c3aed,#22c55e);display:grid;place-items:center;color:#fff">${I('users')}</div><div class="grow"><h3>${t('rooms')} <span class="pill">${X('قريبًا', 'soon')}</span></h3><div class="mut sm">${t('roomsD')}</div></div></div><div class="mut xs" style="margin-top:8px">${t('roomsSoon')}</div></div>
   <div class="glass card"><label class="f" style="margin-top:0">${t('yourName')}</label><input class="inp" value="${esc(S.name)}" data-i="name" placeholder="${t('nameTake')}">
-  <label class="f">${X('المظهر', 'Appearance')}</label><div class="seg"><button data-a="theme" data-v="dark" class="${th === 'dark' ? 'on' : ''}">${I('moon')} ${X('داكن', 'Dark')}</button><button data-a="theme" data-v="light" class="${th === 'light' ? 'on' : ''}">${I('sun')} ${X('فاتح', 'Light')}</button><button data-a="theme" data-v="auto" class="${th === 'auto' ? 'on' : ''}">${I('auto')} ${X('تلقائي', 'Auto')}</button></div>
-  <label class="f">${t('lang')}</label><div class="seg"><button data-a="lang" data-v="ar" class="${isAr() ? 'on' : ''}">العربية</button><button data-a="lang" data-v="en" class="${!isAr() ? 'on' : ''}">English</button></div>
-  <div class="row between" style="margin-top:14px"><span>${t('sound')}</span><button class="chip ${S.sound ? 'on' : ''}" data-a="sound">${S.sound ? 'ON' : 'OFF'}</button></div></div>
+  <label class="f">${X('المظهر', 'Appearance')}</label><div class="seg"><i class="ind"></i><button data-a="theme" data-v="auto" class="${th === 'auto' ? 'on' : ''}">${I('auto')} ${X('النظام', 'System')}</button><button data-a="theme" data-v="light" class="${th === 'light' ? 'on' : ''}">${I('sun')} ${X('فاتح', 'Light')}</button><button data-a="theme" data-v="dark" class="${th === 'dark' ? 'on' : ''}">${I('moon')} ${X('داكن', 'Dark')}</button></div>
+  <label class="f">${t('lang')}</label><div class="seg"><i class="ind"></i><button data-a="lang" data-v="ar" class="${isAr() ? 'on' : ''}">العربية</button><button data-a="lang" data-v="en" class="${!isAr() ? 'on' : ''}">English</button></div>
+  <label class="f">${X('أسماء التمارين', 'Exercise names')}</label><div class="seg"><i class="ind"></i><button data-a="exlang" data-v="app" class="${exMode() === 'app' ? 'on' : ''}">${X('زي اللغة', 'App language')}</button><button data-a="exlang" data-v="ar" class="${exMode() === 'ar' ? 'on' : ''}">العربية</button><button data-a="exlang" data-v="en" class="${exMode() === 'en' ? 'on' : ''}">English</button></div>
+  </div>${sndCard()}
+  <div class="glass card"><h3>${I('cloud')} ${X('صور التمارين', 'Exercise photos')}</h3><p class="mut sm" style="margin:6px 0">${X('بتتنزّل مرة واحدة بالنت وبتتضغط وتتخزن على موبايلك وتشتغل أوفلاين. الصورة بتظهر في القوايم وأول صفحة التمرين، ورسم العضلات فاضل زي ما هو.', 'Downloaded once, compressed and stored on your phone for offline use. Shown in lists and at the top of each exercise; the muscle map stays.')}</p>
+  <div class="row eq3" style="margin-top:10px"><button class="btn pur sm3 grow" data-a="exiPlans">${X('صور تمارين برامجي', 'My plans photos')}</button><button class="btn gl sm3 grow" data-a="exiAll">${X('كل التمارين', 'All exercises')}</button></div><button class="btn danger sm3 block" style="margin-top:8px" data-a="exiClear">${X('مسح كل الصور', 'Delete all photos')}</button><div class="mut xs" style="margin-top:8px">${X('عدد الصور المخزّنة: ', 'Stored photos: ')}${N(Object.keys(EXI.url).length)}</div></div>
   <div class="glass card"><h3>${I('cloud')} ${t('videos')}</h3><p class="mut sm" style="margin:6px 0">${t('vHelp')}</p><label class="f">${t('vBase')}</label><input class="inp" dir="ltr" value="${esc(S.videoBase)}" data-i="vbase" placeholder="https://example.com/videos">
-  <div class="row" style="margin-top:12px"><button class="btn pur sm3 grow" data-a="vPick">${t('vPick')}</button><button class="btn gl sm3 grow" data-a="vAll">${t('vAll')}</button></div><button class="btn danger sm3 block" style="margin-top:8px" data-a="vClear">${t('vClear')}</button><div class="mut xs" id="vstor" style="margin-top:8px"></div></div>
-  <div class="glass card"><h3>${t('backup')}</h3><div class="row" style="margin-top:10px"><button class="btn gl sm3 grow" data-a="export">${t('export')}</button><button class="btn gl sm3 grow" data-a="import">${t('import')}</button></div><input type="file" id="impf" accept="application/json" hidden><button class="btn danger sm3 block" style="margin-top:10px" data-a="wipe">${t('wipe')}</button></div>
-  <p class="faint xs" style="text-align:center;margin:26px 0 6px">${t('made')} Ziad Elmasri · Gymawy v${VER}</p>`;
+  <div class="row eq3" style="margin-top:12px"><button class="btn pur sm3 grow" data-a="vPick">${t('vPick')}</button><button class="btn gl sm3 grow" data-a="vAll">${t('vAll')}</button><button class="btn gl sm3 grow" data-a="vPlans">${X('تمارين برامجي بس', 'My plans only')}</button></div><button class="btn danger sm3 block" style="margin-top:8px" data-a="vClear">${t('vClear')}</button><div class="mut xs" id="vstor" style="margin-top:8px"></div></div>
+
+  <div class="glass card"><div class="row between"><div class="grow"><h3>${X('وضع الأجهزة الضعيفة', 'Low-end device mode')}</h3><p class="mut sm" style="margin:4px 0 0">${X('بيلغي الشفافية والتمويه (blur) والحركات التقيلة عشان التطبيق يبقى أخف. مقفول افتراضيًا.', 'Disables transparency, blur and heavy effects for a lighter app. Off by default.')}</p></div><button class="tgl ${S.lite ? 'on' : ''}" data-a="lite" aria-label="lite"><i></i></button></div></div>
+  <div class="glass card wcard"><div class="row between"><h3>${X('ويدجيت الشاشة الرئيسية', 'Home-screen widgets')}</h3><span class="pill g">${X('جديد', 'New')}</span></div>
+  <p class="mut sm" style="margin:8px 0 14px">${X('ضيف ويدجيت على شاشة موبايلك وتحكم في شكلها. حجمها بيتغير بالسحب.', 'Put widgets on your phone and style them. Resizable by dragging.')}</p>
+  <div class="wsec">${X('المظهر', 'Style')}</div>
+  <div class="seg"><i class="ind"></i>${[['glass', '✨ زجاج', '✨ Glass'], ['app', 'التطبيق', 'App'], ['light', 'فاتح', 'Light'], ['dark', 'داكن', 'Dark']].map(([v, a, b]) => `<button data-a="wtheme" data-v="${v}" class="${wTh() === v ? 'on' : ''}">${X(a, b)}</button>`).join('')}</div>
+  <div class="wprev ${wTh() === 'glass' ? 'glass' : ''}" id="wprev" style="--wo:${wOpV() / 100};--wg:${wGlV() / 100}"><div class="wpc"><b>${X('اليوم', 'Today')}</b><span>1850 / 2400 ${X('سعرة', 'kcal')}</span></div></div>
+  <div class="wsl"><div class="row between"><label>${X('الشفافية', 'Transparency')}</label><b class="num g" id="wopV">${wOpV()}%</b></div><input type="range" class="rngi" min="15" max="100" step="5" value="${wOpV()}" data-i="wop"><div class="row between faint xs"><span>${X('شفاف', 'Clear')}</span><span>${X('معتم', 'Solid')}</span></div></div>
+  <div class="wsl glassonly ${wTh() === 'glass' ? '' : 'off'}"><div class="row between"><label>${X('مستوى الـ Liquid Glass', 'Liquid Glass level')}</label><b class="num g" id="wglV">${wGlV()}%</b></div><input type="range" class="rngi" min="0" max="100" step="5" value="${wGlV()}" data-i="wgl"><div class="row between faint xs"><span>${X('خفيف', 'Subtle')}</span><span>${X('لامع', 'Glossy')}</span></div><p class="faint xs" style="margin:4px 0 0">${X('المستوى ده بيأثر على مظهر «زجاج» بس: كل ما زوّدته بقت الحافة واللمعة والبريق أوضح. في المظاهر التانية مفيش له تأثير. والمعاينة فوق تقريبية، والشكل الحقيقي بيظهر على الويدجيت نفسه فوق خلفية موبايلك.', 'This level only affects the Glass style: the higher it is, the brighter the edge, shine and highlights. It does nothing for the other styles. The preview above is approximate; the real look shows on the widget itself over your wallpaper.')}</p></div>
+  <div class="wsec" style="margin-top:16px">${X('إضافة ويدجيت', 'Add a widget')}</div>
+  <div class="grid2 wadd" style="gap:8px"><button class="btn gl sm3" data-a="wpin" data-k="workout">${X('ابدأ تمرين', 'Workout')}</button><button class="btn gl sm3" data-a="wpin" data-k="today">${X('اليوم (سعرات)', 'Today (calories)')}</button><button class="btn gl sm3" data-a="wpin" data-k="water">${X('الميّة', 'Water')}</button><button class="btn gl sm3" data-a="wpin" data-k="train">${X('الستريك والأسبوع', 'Streak & week')}</button><button class="btn gl sm3" data-a="wpin" data-k="quick">${X('اختصارات', 'Shortcuts')}</button><button class="btn gl sm3" data-a="wpin" data-k="weight">${X('وزني', 'My weight')}</button></div>
+  <p class="faint xs" style="margin:10px 0 0">${X('أو يدوي: اضغط مطوّل على الشاشة الرئيسية ← الويدجيت ← جيماوي.', 'Or manually: long-press the home screen → Widgets → Gymawy.')}</p></div>
+  <div class="glass card"><h3>${t('backup')}</h3><div class="row" style="margin-top:10px"><button class="btn gl sm3 grow" data-a="export">${t('export')}</button><button class="btn gl sm3 grow" data-a="exportPlans">${X('تصدير البرامج فقط', 'Export plans only')}</button></div><div class="row" style="margin-top:10px"><button class="btn pur sm3 grow" data-a="import">${t('import')}</button></div><div class="mut xs" style="margin-top:6px;line-height:1.6">${X('«تصدير بياناتي» للنقل لموبايل جديد (كل حاجة). «تصدير البرامج فقط» لإرسال برامج التمارين لصاحبك من غير السجل والأكل والميّة. الاستيراد بيعرف النوعين تلقائي.', '"Export my data" moves everything to a new phone. "Export plans only" shares just your workout plans. Import detects both.')}</div><input type="file" id="impf" accept="application/json" hidden><button class="btn danger sm3 block" style="margin-top:10px" data-a="wipe">${t('wipe')}</button></div>
+  <div class="credit"><p class="faint xs">${t('made')} Ziad Elmasri · Gymawy v${VER}</p><button class="igbtn" data-a="ig" aria-label="Instagram">${IG}</button></div>`;
 }
+function sndCard() {
+  const rows = SOUNDS.map(([id, ar, en]) => `<div class="sndrow ${S.snd === id ? 'on' : ''}" data-a="sndPick" data-id="${id}"><span class="radio"></span><b class="grow">${X(ar, en)}</b><button class="ibtn gb sm2" data-a="sndPlay" data-id="${id}">${I('play')}</button></div>`).join('');
+  const mine = (S.sounds || []).map(s => `<div class="sndrow ${S.snd === 'u:' + s.id ? 'on' : ''}" data-a="sndPick" data-id="u:${s.id}"><span class="radio"></span><b class="grow ell">🎵 ${esc(s.name)}</b><button class="ibtn gb sm2" data-a="sndPlay" data-id="u:${s.id}">${I('play')}</button><button class="ibtn sm2 sndx" data-a="sndDel" data-id="${s.id}">${I('trash')}</button></div>`).join('');
+  return `<div class="glass card"><div class="row between"><h3>${X('صوت انتهاء التايمر', 'Timer end sound')}</h3><button class="chip ${S.sound ? 'on' : ''}" data-a="sound">${S.sound ? 'ON' : 'OFF'}</button></div>${rows}
+  <div class="hist-day" style="margin:14px 2px 4px">${X('أصواتي', 'My sounds')}</div>${mine || `<div class="faint xs" style="margin:4px 2px">${X('لسه ما ضفتش صوت من عندك', 'No sounds of your own yet')}</div>`}
+  <button class="btn pur sm3 block" style="margin-top:10px" data-a="sndFile">${I('plus')} ${X('ضيف صوت من جهازك', 'Add your own sound')}</button><input type="file" id="sndf" accept="audio/*" hidden>
+  <div class="faint xs" style="margin-top:8px">${X('أصوات التطبيق ثابتة، والمسح بيشتغل على أصواتك إنت بس. الصوت بيشتغل لما التطبيق مفتوح؛ في الخلفية الإشعار بيستخدم صوت المنبه بتاع الموبايل.', 'Built-in sounds are fixed; delete only removes your own. Plays while the app is open; in the background the notification uses the phone alarm sound.')}</div></div>`;
+}
+const refreshMore = () => { $('#more').innerHTML = moreHTML(); storageInfo(); segAll(); };
 async function storageInfo() { try { const e = await navigator.storage.estimate(); const el = $('#vstor'); if (el) el.textContent = t('storage') + ': ' + (e.usage / 1048576).toFixed(1) + ' MB'; } catch (e) {} }
 
 /* ---------- events ---------- */
@@ -562,17 +778,201 @@ document.addEventListener('input', ev => {
   else if (i === 'pname') { ui.draft.name = el.value; }
   else if (i === 'name') { S.name = el.value; save(); }
   else if (i === 'vbase') { S.videoBase = el.value; save(); }
+  else if (i === 'wop' || i === 'wgl') { const v = +el.value, c = el.closest('.wcard'); if (i === 'wop') { S[wOpKey()] = v; c.querySelector('#wopV').textContent = v + '%'; c.querySelector('#wprev').style.setProperty('--wo', v / 100); } else { S.wGl = v; c.querySelector('#wglV').textContent = v + '%'; c.querySelector('#wprev').style.setProperty('--wg', v / 100); } save(); wSyncSoon(); }
   else if (i === 'exQ') { ui.exQ = el.value; ui.exN = 50; const r = exList(); $('#exRes').innerHTML = r.html + (r.list.length > ui.exN ? `<button class="btn gl block" data-a="exMore">${t('more50')}</button>` : ''); }
   else if (i === 'pickQ') { ui.pickQ = el.value; $('#pickRes').innerHTML = pickList(); }
   else if (i === 'fQ') { ui.fQ = el.value; ui.fN = 40; $('#fBrowse').innerHTML = fBrowseInner(); }
   else if (i === 'gIn') gPrev(el.dataset.id);
 });
-document.addEventListener('change', ev => { if (ev.target.id === 'impf') importFile(ev.target.files[0]); });
+document.addEventListener('change', ev => { if (ev.target.id === 'impf') importFile(ev.target.files[0]); else if (ev.target.id === 'sndf') pickSound(ev.target.files[0]); });
+async function pickSound(f) {
+  if (!f) return; if (f.size > 8 * 1048576) { toast(X('الملف كبير (أقصى حاجة ٨ ميجا)', 'File too large (max 8 MB)')); return; }
+  try { const data = await f.arrayBuffer(); unlockAudio(); await audioCtx.decodeAudioData(data.slice(0)); const sid = uid(); await idbSet('snd:' + sid, { name: f.name, data }); S.sounds.push({ id: sid, name: f.name }); S.snd = 'u:' + sid; saveNow(); refreshMore(); playSnd(S.snd); toast(X('اتحفظ صوتك', 'Sound saved')); }
+  catch (e) { toast(X('الملف ده مش صوت مدعوم', 'Unsupported audio file')); }
+}
 
+/* ---------- PRs, seasons, trophies ---------- */
+const exImg = id => EXI.url[id] ? `<img class="exph" alt="" src="${EXI.url[id]}">` : '';
+function exSessions(id) { return S.history.filter(h => h.items.some(i => i.ex === id)).map(h => ({ d: h.date, sets: h.items.filter(i => i.ex === id).flatMap(i => i.sets) })); }
+function prCheck(id, set) {
+  let prior = []; S.history.forEach(h => h.items.forEach(i => { if (i.ex === id) prior = prior.concat(i.sets); }));
+  if (S.active) S.active.items.forEach(i => { if (i.ex === id) i.sets.forEach(x => { if (x !== set && x.done) prior.push(x); }); });
+  if (!prior.length || !(+set.w > 0)) return null;
+  if (+set.w > Math.max(...prior.map(x => +x.w || 0))) return 'w';
+  const same = prior.filter(x => (+x.w || 0) === +set.w);
+  if (same.length && +set.r > Math.max(...same.map(x => +x.r || 0))) return 'r';
+  return null;
+}
+function allPRs() {
+  const seen = {}, out = [], got = new Set();
+  S.history.forEach(h => h.items.forEach(it => {
+    const id = it.ex; it.sets.forEach(x => {
+      const w = +x.w || 0, r = +x.r || 0, e = seen[id]; let ty = null;
+      if (e && w > 0) { if (w > e.w) ty = 'w'; else if (e.r[w] !== undefined && r > e.r[w]) ty = 'r'; }
+      const q = seen[id] = e || { w: 0, r: {} }; if (w > q.w) q.w = w; if (q.r[w] === undefined || r > q.r[w]) q.r[w] = r;
+      if (ty) { const k = h.id + id + ty; if (!got.has(k)) { got.add(k); out.push({ ex: id, date: h.date, type: ty, w, r }); } }
+    });
+  }));
+  return out;
+}
+function exStatsHTML(id) {
+  const ss = exSessions(id); if (!ss.length) return '';
+  const all = ss.flatMap(q => q.sets), W = x => +x.w || 0, R = x => +x.r || 0;
+  const bw = Math.max(...all.map(W)), atBw = Math.max(...all.filter(x => W(x) === bw).map(R));
+  const br = Math.max(...all.map(R)), atBr = Math.max(...all.filter(x => R(x) === br).map(W));
+  const pts = ss.map(q => ({ y: Math.max(...q.sets.map(W)), l: dl(q.d) }));
+  const tr = pts.length > 1 ? pts[pts.length - 1].y - pts[pts.length - 2].y : 0;
+  const prK = new Set(allPRs().filter(p => p.ex === id).map(p => p.date));
+  return `<h2>${X('تطوري في التمرين', 'My progress')}</h2>
+  <div class="grid2"><div class="glass stat"><b class="g num">${N(bw)} ${t('kg')}</b><span>${X('أعلى وزن', 'Best weight')} · ${N(atBw)} ${X('عدّة', 'reps')}</span></div><div class="glass stat"><b class="p num">${N(br)} ${X('عدّة', 'reps')}</b><span>${X('أكتر عدّات', 'Most reps')} · ${N(atBr)} ${t('kg')}</span></div></div>
+  <div class="glass card" style="margin-top:10px"><div class="row between"><h3>${X('أعلى وزن كل مرة', 'Top weight per session')}</h3>${pts.length > 1 ? `<b class="num ${tr >= 0 ? 'g' : 'p'}">${tr > 0 ? '▲' : tr < 0 ? '▼' : '■'} ${N(Math.abs(rnd(tr, 1)))}</b>` : ''}</div>${lineChart(pts)}</div>
+  <h3 style="margin:12px 0 4px">${X('آخر مرات', 'Recent sessions')}</h3>${ss.slice(-5).reverse().map(q => `<div class="row between sm" style="padding:7px 0;border-top:1px solid var(--line)"><span class="mut">${dl(q.d)}${prK.has(q.d) ? ' 🏆' : ''}</span><span class="num" style="direction:ltr;unicode-bidi:isolate">${q.sets.map(x => N(W(x)) + '×' + N(R(x))).join('  ')}</span></div>`).join('')}`;
+}
+const TIERS = [['bronze', 'برونزي', 'Bronze'], ['silver', 'فضي', 'Silver'], ['gold', 'ذهبي', 'Gold'], ['plat', 'بلاتيني', 'Platinum'], ['dia', 'ماسي', 'Diamond'], ['mast', 'ماستر', 'Master'], ['leg', 'أسطورة', 'Legend']];
+const tierName = n => n > 0 ? X(TIERS[n - 1][1], TIERS[n - 1][2]) : X('لسه', 'Unranked');
+const tierOf = (v, steps) => { let n = 0; steps.forEach((x, i) => { if (v >= x) n = i + 1; }); return n; };
+const medal = (n, ic) => `<span class="medal t${n}">${ic || '🏆'}</span>`;
+function monthDays(ym) { const [y, m] = ym.split('-').map(Number); const last = new Date(y, m, 0).getDate(), now = today(), out = []; for (let d = 1; d <= last; d++) { const k = ym + '-' + String(d).padStart(2, '0'); if (k <= now) out.push(k); } return out; }
+function dayPts(day) {
+  const g = S.goals, tot = dayTotals(day), r = { f: 0, w: 0, kOk: 0, pOk: 0, wOk: 0 };
+  if (tot.k > 0 && g.kcal > 0 && Math.abs(tot.k - g.kcal) <= g.kcal * 0.1) { r.f += 15; r.kOk = 1; }
+  if (g.p > 0 && tot.p >= g.p * 0.9) { r.f += 10; r.pOk = 1; }
+  if (waterOf(day) >= (g.water || 2500)) { r.w += 10; r.wOk = 1; }
+  return r;
+}
+function seasonScore(ym) {
+  const dk = h => today(new Date(h.date)), ins = h => dk(h).slice(0, 7) === ym;
+  const days = new Set(S.history.filter(ins).map(dk)); const prs = allPRs().filter(p => today(new Date(p.date)).slice(0, 7) === ym);
+  const train = days.size * 30, pr = Math.min(800, prs.reduce((a, p) => a + (p.type === 'w' ? 40 : 20), 0));
+  let food = 0, water = 0; monthDays(ym).forEach(d => { const q = dayPts(d); food += q.f; water += q.w; });
+  const bm = S.body.filter(b => String(b.d || b.ts).slice(0, 7) === ym); let body = 0;
+  if (bm.length > 1) { const dd = bm[bm.length - 1].w - bm[0].w, gl = (S.profile && S.profile.goal) || 'keep'; if (gl === 'cut' ? dd <= -0.5 : gl === 'bulk' ? dd >= 0.3 : Math.abs(dd) <= 1) body = gl === 'keep' ? 40 : 60; }
+  const tr = train + pr, nu = food + water, total = tr + nu + body;
+  return { days: days.size, prs: prs.length, train, pr, food, water, body, tr, nu, total, rT: tierOf(tr, [100, 250, 450, 650, 850, 1050, 1300]), rN: tierOf(nu, [150, 350, 600, 800, 950, 1030, 1075]), rO: tierOf(total, [250, 600, 1000, 1400, 1750, 2100, 2450]) };
+}
+const OV = [250, 600, 1000, 1400, 1750, 2100, 2450];
+function lifeStats() {
+  const keys = new Set([...Object.keys(S.food || {}), ...Object.keys(S.water || {})]); let kd = 0, pd = 0, wd = 0;
+  keys.forEach(d => { const q = dayPts(d); kd += q.kOk; pd += q.pOk; wd += q.wOk; });
+  const days = [...new Set(S.history.map(h => today(new Date(h.date))))].sort(); let best = 0, run = 0, prev = null;
+  days.forEach(d => { if (prev) { const df = Math.round((new Date(d) - new Date(prev)) / 864e5); run = df === 1 ? run + 1 : 1; } else run = 1; if (run > best) best = run; prev = d; });
+  return { wk: S.history.length, vol: S.history.reduce((a, h) => a + volOf(h), 0), pr: allPRs().length, kd, pd, wd, st: best };
+}
+function cupDefs() {
+  const L = lifeStats();
+  return [['🏋️', 'عدد التمارين', 'Workouts', L.wk, [5, 20, 50, 120, 300, 600, 1000]], ['🔥', 'أطول سلسلة أيام', 'Longest streak (days)', L.st, [3, 7, 14, 30, 60, 100, 180]], ['📈', 'أرقام قياسية', 'Personal records', L.pr, [3, 10, 25, 60, 120, 250, 500]], ['⚖️', 'حجم الأوزان (كجم)', 'Total volume (kg)', Math.round(L.vol), [5000, 25000, 75000, 200000, 500000, 1200000, 3000000]], ['💧', 'أيام الميّة', 'Water goal days', L.wd, [5, 20, 50, 120, 250, 450, 700]], ['🎯', 'أيام السعرات', 'Calorie goal days', L.kd, [5, 20, 50, 120, 250, 450, 700]], ['🥩', 'أيام البروتين', 'Protein goal days', L.pd, [5, 20, 50, 120, 250, 450, 700]]].map(([ic, ar, en, v, st]) => ({ ic, n: X(ar, en), v, st, tier: tierOf(v, st) }));
+}
+function monthLabel(ym) { const [y, m] = ym.split('-').map(Number); return tfmt(new Date(y, m - 1, 15), { month: 'long', year: 'numeric' }); }
+function vCups() {
+  syncSeasons();
+  const ym = today().slice(0, 7), sc = seasonScore(ym), nx = OV[sc.rO] || 0, pv = sc.rO ? OV[sc.rO - 1] : 0, left = new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate() - new Date().getDate();
+  const row = (ic, a, b, v) => `<div class="row between sm" style="padding:7px 0;border-top:1px solid var(--line)"><span>${ic} ${X(a, b)}</span><b class="num">${N(v)}</b></div>`;
+  return `<div class="back-row"><button class="ibtn glass" data-a="histBack">${I('back')}</button><h1>${X('الكؤوس والرانك', 'Trophies & Rank')}</h1></div>
+  <div class="glass card cupHero"><div class="row between"><div class="row">${medal(sc.rO)}<div><h3>${tierName(sc.rO)}</h3><div class="mut xs"><span style="unicode-bidi:isolate">${monthLabel(ym)}</span> · <span style="unicode-bidi:isolate">${X('فاضل', '')} ${N(left)} ${X('يوم', 'days left')}</span></div></div></div><div style="text-align:end"><b class="g num" style="font-size:26px">${N(sc.total)}</b><div class="mut xs">${X('نقطة', 'pts')}</div></div></div>
+  ${nx ? `<div class="mbar" style="margin:12px 0 6px"><i style="width:${Math.min(100, (sc.total - pv) / (nx - pv) * 100)}%;background:linear-gradient(90deg,var(--p),var(--g))"></i></div><div class="mut xs">${N(nx - sc.total)} ${X('نقطة للرانك الجاي:', 'pts to')} ${tierName(sc.rO + 1)}</div>` : `<div class="g sm" style="margin-top:10px">${X('وصلت لأعلى رانك الشهر ده 👑', 'Top rank this month 👑')}</div>`}</div>
+  <div class="grid3" style="margin-bottom:12px"><div class="glass stat">${medal(sc.rT, '🏋️')}<span>${X('التمرين', 'Training')}</span><b class="xs">${tierName(sc.rT)}</b></div><div class="glass stat">${medal(sc.rN, '🥗')}<span>${X('الأكل والميّة', 'Nutrition')}</span><b class="xs">${tierName(sc.rN)}</b></div><div class="glass stat">${medal(sc.rO, '👑')}<span>${X('الإجمالي', 'Overall')}</span><b class="xs">${tierName(sc.rO)}</b></div></div>
+  <div class="glass card"><h3>${X('نقاط الشهر', 'This month')}</h3>${row('🏋️', 'أيام تمرين (٣٠ نقطة لليوم)', 'Training days (30/day)', sc.train)}${row('📈', 'أرقام قياسية (٤٠ للوزن، ٢٠ للعدّات)', 'Records (40 weight, 20 reps)', sc.pr)}${row('🎯', 'سعرات وبروتين (حتى ٢٥/يوم)', 'Calories & protein (up to 25/day)', sc.food)}${row('💧', 'الميّة (١٠ لليوم)', 'Water (10/day)', sc.water)}${row('⚖️', 'اتجاه الوزن لهدفك', 'Weight trend vs goal', sc.body)}<div class="mut xs" style="margin-top:8px">${X('السعرات لازم تكون في حدود ±١٠٪ من هدفك، والبروتين ٩٠٪ فأكتر.', 'Calories must be within ±10% of your goal, protein ≥ 90%.')}</div></div>
+  <h2>${X('كؤوسي', 'My trophies')}</h2>${cupDefs().map(c => `<div class="glass card tight"><div class="row">${medal(c.tier, c.ic)}<div class="grow"><div class="row between"><b>${c.n}</b><span class="num g">${N(c.v)}</span></div><div class="mbar" style="margin:8px 0 4px"><i style="width:${c.tier >= c.st.length ? 100 : Math.min(100, (c.v - (c.tier ? c.st[c.tier - 1] : 0)) / (c.st[c.tier] - (c.tier ? c.st[c.tier - 1] : 0)) * 100)}%;background:linear-gradient(90deg,var(--p),var(--g))"></i></div><div class="mut xs">${tierName(c.tier)}${c.tier < c.st.length ? ' · ' + X('الجاي عند ', 'next at ') + N(c.st[c.tier]) : ''}</div></div></div></div>`).join('')}
+  <h2>${X('سجل المواسم', 'Season log')}</h2>${seasonRow(Object.assign({ ym }, sc), true)}${(S.seasons || []).map(q => seasonRow(q, false)).join('') || `<div class="glass card"><div class="empty sm">${X('المواسم بتتحفظ هنا أوتوماتيك أول ما الشهر يخلص.', 'Seasons are saved here automatically when a month ends.')}</div></div>`}
+  ${(S.seasons || []).length ? `<button class="btn danger sm3 block" style="margin-top:6px" data-a="seasonsClear">${X('مسح كل المواسم المقفولة', 'Delete all closed seasons')}</button>` : ''}${(S.seasonsDel || []).length ? `<button class="btn gl sm3 block" style="margin-top:6px" data-a="seasonsRestore">${X('استرجاع المواسم المحذوفة', 'Restore deleted seasons')}</button>` : ''}`;
+}
+function seasonDetail(ym) {
+  const sc = seasonScore(ym), dk = h => today(new Date(h.date)), hs = S.history.filter(h => dk(h).slice(0, 7) === ym);
+  const top = allPRs().filter(p => today(new Date(p.date)).slice(0, 7) === ym).sort((a, b) => b.w - a.w).slice(0, 5).map(p => ({ ex: p.ex, w: p.w, r: p.r, t: p.type }));
+  let kd = 0, pd = 0, wd = 0; monthDays(ym).forEach(d => { const q = dayPts(d); kd += q.kOk; pd += q.pOk; wd += q.wOk; });
+  const bm = S.body.filter(b => String(b.d || b.ts).slice(0, 7) === ym);
+  return Object.assign(sc, { ym, wk: hs.length, vol: Math.round(hs.reduce((a, h) => a + volOf(h), 0)), kd, pd, wd, bw: bm.length > 1 ? rnd(bm[bm.length - 1].w - bm[0].w, 1) : null, top });
+}
+function syncSeasons() {
+  const cur = today().slice(0, 7), del = new Set(S.seasonsDel || []), have = new Set((S.seasons || []).map(x => x.ym)), yms = new Set();
+  S.history.forEach(h => yms.add(today(new Date(h.date)).slice(0, 7))); Object.keys(S.food || {}).forEach(d => { if ((S.food[d] || []).length) yms.add(d.slice(0, 7)); }); Object.keys(S.water || {}).forEach(d => { if (S.water[d] > 0) yms.add(d.slice(0, 7)); }); S.body.forEach(b => yms.add(String(b.d || b.ts).slice(0, 7)));
+  let ch = false; yms.forEach(ym => { if (/^\d{4}-\d\d$/.test(ym) && ym < cur && !have.has(ym) && !del.has(ym)) { (S.seasons = S.seasons || []).push(seasonDetail(ym)); ch = true; } });
+  if (ch) { S.seasons.sort((a, b) => a.ym < b.ym ? 1 : -1); save(); }
+}
+function seasonRow(q, live) { return `<button class="glass card tight row between" style="width:100%;text-align:start" data-a="season" data-ym="${q.ym}"><div class="row">${medal(q.rO)}<div><b>${monthLabel(q.ym)}</b>${live ? ` <span class="pill g">${X('الحالي', 'now')}</span>` : ''}<div class="mut xs">${tierName(q.rO)} · ${N(q.days)} ${X('يوم تمرين', 'training days')} · ${N(q.prs)} 🏆</div></div></div><b class="num g">${N(q.total)}</b></button>`; }
+function vSeason(ym) {
+  const cur = ym === today().slice(0, 7), q = cur ? seasonDetail(ym) : (S.seasons || []).find(x => x.ym === ym); if (!q) return vCups();
+  const row = (ic, a, b, v) => `<div class="row between sm" style="padding:7px 0;border-top:1px solid var(--line)"><span>${ic} ${X(a, b)}</span><b class="num">${v}</b></div>`;
+  return `<div class="back-row"><button class="ibtn glass" data-a="seasonBack">${I('back')}</button><h1>${monthLabel(ym)}</h1></div>
+  <div class="glass card cupHero"><div class="row between"><div class="row">${medal(q.rO)}<div><h3>${tierName(q.rO)}</h3><div class="mut xs">${cur ? X('الموسم الحالي (لسه شغال)', 'Current season (in progress)') : X('موسم مقفول ومتحفظ', 'Closed & saved season')}</div></div></div><div style="text-align:end"><b class="g num" style="font-size:26px">${N(q.total)}</b><div class="mut xs">${X('نقطة', 'pts')}</div></div></div></div>
+  <div class="grid3" style="margin-bottom:12px"><div class="glass stat">${medal(q.rT, '🏋️')}<span>${X('التمرين', 'Training')}</span><b class="xs">${tierName(q.rT)}</b></div><div class="glass stat">${medal(q.rN, '🥗')}<span>${X('الأكل والميّة', 'Nutrition')}</span><b class="xs">${tierName(q.rN)}</b></div><div class="glass stat">${medal(q.rO, '👑')}<span>${X('الإجمالي', 'Overall')}</span><b class="xs">${tierName(q.rO)}</b></div></div>
+  <div class="glass card"><h3>${X('تفاصيل النقط', 'Points breakdown')}</h3>${row('🏋️', 'أيام تمرين', 'Training days', N(q.train))}${row('📈', 'أرقام قياسية', 'Records', N(q.pr))}${row('🎯', 'سعرات وبروتين', 'Calories & protein', N(q.food))}${row('💧', 'الميّة', 'Water', N(q.water))}${row('⚖️', 'اتجاه الوزن', 'Weight trend', N(q.body))}</div>
+  <div class="glass card"><h3>${X('إحصائيات الموسم', 'Season stats')}</h3>${row('🏋️', 'عدد التمارين', 'Workouts', N(q.wk))}${row('📅', 'أيام تمرين', 'Training days', N(q.days))}${row('⚖️', 'حجم الأوزان (كجم)', 'Volume (kg)', N(q.vol))}${row('🎯', 'أيام السعرات في الهدف', 'Calorie goal days', N(q.kd))}${row('🥩', 'أيام البروتين', 'Protein goal days', N(q.pd))}${row('💧', 'أيام الميّة', 'Water goal days', N(q.wd))}${q.bw != null ? row('📉', 'تغيّر الوزن (كجم)', 'Weight change (kg)', `<span class="ltr">${N(q.bw)}</span>`) : ''}</div>
+  ${q.top && q.top.length ? `<div class="glass card"><h3>🏆 ${X('أبرز الأرقام القياسية', 'Top records')}</h3>${q.top.map(r => `<div class="row between sm" style="padding:7px 0;border-top:1px solid var(--line)"><span>${esc(exName(exOf(r.ex)))}</span><b class="num" style="direction:ltr;unicode-bidi:isolate">${N(r.w)} × ${N(r.r)} ${r.t === 'r' ? '🔁' : ''}</b></div>`).join('')}</div>` : ''}
+  ${cur ? '' : `<button class="btn danger block" style="margin-top:6px" data-a="seasonDel" data-ym="${ym}">${I('x')} ${X('احذف الموسم ده من السجل', 'Delete this season')}</button><div class="mut xs" style="margin-top:6px;text-align:center">${X('بيتمسح من السجل بس، تمارينك وأكلك مش بتتمسح.', 'Only removes it from the log; your workouts and food stay.')}</div>`}`;
+}
+function cupsCard() { const sc = seasonScore(today().slice(0, 7)); return `<button class="glass card row between" style="width:100%;text-align:start" data-a="cups"><div class="row">${medal(sc.rO)}<div><h3>${X('الكؤوس والرانك', 'Trophies & Rank')}</h3><div class="mut sm">${tierName(sc.rO)} · ${N(sc.total)} ${X('نقطة الشهر ده', 'pts this month')}</div></div></div><span class="mut" style="${isAr() ? '' : 'transform:scaleX(-1)'}">${I('back')}</span></button>`; }
+function celebrate(kind, name, s) {
+  const msg = kind === 'w' ? X('رقم قياسي جديد!', 'New PR!') : X('عدّات قياسية!', 'Rep record!');
+  if (S.lite) { toast('🏆 ' + msg + ' ' + name); return; }
+  const el = document.createElement('div'); el.className = 'pr-pop';
+  el.innerHTML = `<div class="pr-card"><div class="pr-cup">🏆</div><b>${msg}</b><span>${esc(name)} · ${N(s.w)} ${t('kg')} × ${N(s.r)}</span></div>${[...Array(10)].map((_, i) => `<i style="--a:${i * 36}deg;--d:${56 + (i % 3) * 16}px"></i>`).join('')}`;
+  document.body.appendChild(el); try { navigator.vibrate && navigator.vibrate([30, 50, 30]); } catch (e) {} setTimeout(() => el.remove(), 3800);
+}
+/* ---------- exercise photos: fetched once, shrunk, kept on device ---------- */
+const EXI = { url: {}, idx: null, old: new Set() }, EXI_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/';
+async function exiLoad() {
+  try { const db = await idb(); const keys = await new Promise(r => { const q = db.transaction('files').objectStore('files').getAllKeys(); q.onsuccess = () => r(q.result); q.onerror = () => r([]); });
+    for (const k of keys) if (String(k).startsWith('exi:') && k !== 'exi:index') { const rec = await idbGet(k); if (rec && rec.blob) { EXI.url[String(k).slice(4)] = URL.createObjectURL(rec.blob); if (rec.q !== 2) EXI.old.add(String(k).slice(4)); } } } catch (e) {}
+}
+async function exiIndex() {
+  if (EXI.idx) return EXI.idx; const rec = await idbGet('exi:index'); if (rec && rec.list && rec.list.length) return EXI.idx = rec.list;
+  const r = await fetch(EXI_BASE + 'dist/exercises.json'); if (!r.ok) throw new Error('idx'); const j = await r.json();
+  const list = j.map(e => ({ n: e.name, im: (e.images || [])[0] })).filter(e => e.n && e.im); await idbSet('exi:index', { list }); return EXI.idx = list;
+}
+const exiToks = s => new Set(String(s).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w && !['the', 'with', 'on', 'a', 'of'].includes(w)).map(w => ({ db: 'dumbbell', bb: 'barbell', dumbbells: 'dumbbell', flyes: 'fly', flies: 'fly' }[w] || w.replace(/(es|s)$/, ''))));
+function exiMatch(name, list) {
+  const a = exiToks(name); if (!a.size) return null; let best = null, bs = 0;
+  list.forEach(c => { const b = c.tk || (c.tk = exiToks(c.n)); let n = 0; a.forEach(w => { if (b.has(w)) n++; }); const sc = n / a.size * 0.7 + n / b.size * 0.3 - (b.size > a.size ? 0.001 * (b.size - a.size) : 0); if (sc > bs) { bs = sc; best = c; } });
+  return bs >= 0.62 ? best : null;
+}
+async function exiShrink(b) {
+  const bm = await createImageBitmap(b), sc = Math.min(1, 800 / bm.width), c = document.createElement('canvas'); c.width = Math.round(bm.width * sc); c.height = Math.round(bm.height * sc);
+  c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); const o = await new Promise(r => c.toBlob(r, 'image/webp', .86));
+  return o && o.size ? o : await new Promise(r => c.toBlob(r, 'image/jpeg', .86));
+}
+async function exiFetch(id, list) {
+  const e = exOf(id), m = exiMatch(e.en, list); if (!m) return false;
+  const r = await fetch(EXI_BASE + 'exercises/' + m.im.split('/').map(encodeURIComponent).join('/')); if (!r.ok) return false;
+  const blob = await exiShrink(await r.blob()); await idbSet('exi:' + id, { blob, src: m.n, q: 2 }); EXI.old.delete(id); if (EXI.url[id]) URL.revokeObjectURL(EXI.url[id]); EXI.url[id] = URL.createObjectURL(blob); return true;
+}
+async function exiRun(ids) {
+  ids = [...new Set(ids)].filter(i => (!EXI.url[i] || EXI.old.has(i)) && exOf(i)); if (!ids.length) { toast(X('كل الصور موجودة بالفعل ✅', 'All photos already downloaded ✅')); return; }
+  let list; try { toast(X('بجهّز القايمة…', 'Preparing…')); list = await exiIndex(); } catch (e) { toast(X('محتاج نت للتنزيل', 'Internet is needed to download')); return; }
+  const miss = []; let done = 0, ok = 0, k = 0;
+  const work = async () => { while (k < ids.length) { const id = ids[k++]; try { if (await exiFetch(id, list)) ok++; else miss.push(id); } catch (e) { miss.push(id); } done++; if (done % 4 === 0 || done === ids.length) toast(X('تنزيل الصور ', 'Photos ') + N(done) + '/' + N(ids.length)); } };
+  await Promise.all([work(), work(), work()]); render();
+  if (miss.length) openSheet(`<div class="grab"></div><h2 style="margin:4px 0 8px">${X('اتنزّل ' + N(ok) + ' صورة', N(ok) + ' photos downloaded')}</h2><p class="mut sm">${X('مفيش صورة مطابقة للتمارين دي:', 'No matching photo for:')}</p><div class="glass card tight sm">${miss.map(i => esc(exOf(i).en)).join('<br>')}</div><button class="btn pri block" style="margin-top:12px" data-a="close">${t('done')}</button>`, 'done');
+  else toast(X('اتنزّل ' + N(ok) + ' صورة ✅', N(ok) + ' photos downloaded ✅'));
+}
+setTimeout(() => { try { syncSeasons(); } catch (e) {} }, 2500);
+setTimeout(() => exiLoad().then(() => { if (Object.keys(EXI.url).length && !sheetOpen() && !ui.live && !ui.more) render(); }), 700);
+function zoomOpen(src) {
+  if (!src) return; const o = document.createElement('div'); o.className = 'zoomv'; o.innerHTML = `<img alt="" src="${src}" draggable="false"><button class="ibtn glass zx">${I('x')}</button>`; document.body.appendChild(o);
+  const im = o.firstChild, P = new Map(); let sc = 1, tx = 0, ty = 0, d0 = 0, s0 = 1, lt = 0;
+  const ap = () => { im.style.transform = `translate(${tx}px,${ty}px) scale(${sc})`; };
+  const clamp = () => { if (sc <= 1) { sc = 1; tx = ty = 0; return; } const mx = (sc - 1) * im.clientWidth / 2, my = (sc - 1) * im.clientHeight / 2; tx = Math.max(-mx, Math.min(mx, tx)); ty = Math.max(-my, Math.min(my, ty)); };
+  const dist = () => { const [a, b] = [...P.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  o.addEventListener('pointerdown', e => { if (e.target.closest('.zx')) return; o.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (P.size === 2) { d0 = dist(); s0 = sc; } const n = Date.now(); if (P.size === 1 && n - lt < 280) { sc = sc > 1 ? 1 : 2.5; clamp(); im.style.transition = 'transform .22s ease'; ap(); setTimeout(() => im.style.transition = '', 240); } lt = n; });
+  o.addEventListener('pointermove', e => { const q = P.get(e.pointerId); if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY; if (P.size === 2) { sc = Math.max(1, Math.min(6, s0 * dist() / d0)); } else if (sc > 1) { tx += dx; ty += dy; } clamp(); ap(); });
+  const up = e => { P.delete(e.pointerId); if (P.size === 1) { const r = [...P.values()][0]; } if (sc < 1.02) { sc = 1; clamp(); ap(); } };
+  o.addEventListener('pointerup', up); o.addEventListener('pointercancel', up);
+  o.querySelector('.zx').addEventListener('click', () => o.remove());
+}
 const A = {
   goTab: d => go(d.t),
   close: () => closeSheet(),
-  more: () => { ui.more ? closeMore() : openMore(); },
+  waterSet: () => openSheet(`<div class="grab"></div><h2 style="margin-top:0">💧 ${X('إعدادات الميّة', 'Water settings')}</h2><label class="f">${X('الكمية الافتراضية لزرار + / − (مل)', 'Default amount for + / − (ml)')}</label><input id="wst" type="number" inputmode="numeric" value="${waterStep()}"><label class="f">${X('هدفك اليومي (مل)', 'Daily goal (ml)')}</label><input id="wgl" type="number" inputmode="numeric" value="${S.goals.water || 2500}"><button class="btn pri block" style="margin-top:14px" data-a="waterSave">${X('حفظ', 'Save')}</button>`, 'wset'),
+  waterSave: () => { const a = +$('#wst').value, g = +$('#wgl').value; if (a >= 10) S.waterStep = Math.round(a); if (g >= 200) S.goals.water = Math.round(g); save(); closeSheet(); renderView(false); syncWidget(true); },
+  waterCustom: () => openSheet(`<div class="grab"></div><h2 style="margin-top:0">💧 ${X('شربت قد إيه؟', 'How much did you drink?')}</h2><label class="f">${X('الكمية (مل)', 'Amount (ml)')}</label><input id="wcu" type="number" inputmode="numeric" placeholder="${waterStep()}"><div class="row" style="margin-top:14px;gap:8px"><button class="btn gl grow" data-a="waterAddC" data-s="-1">− ${X('شيل', 'Remove')}</button><button class="btn pri grow" data-a="waterAddC" data-s="1">+ ${X('ضيف', 'Add')}</button></div>`, 'wcus'),
+  waterAddC: d => { const v = Math.round(+$('#wcu').value); if (!(v > 0)) { toast(t('noData')); return; } S.water = S.water || {}; const day = ui.day; S.water[day] = Math.max(0, (S.water[day] || 0) + v * (+d.s)); save(); closeSheet(); renderView(false); },
+  water: d => { S.water = S.water || {}; const day = ui.day; S.water[day] = Math.max(0, (S.water[day] || 0) + (+d.v)); save(); renderView(false); },
+  lite: () => { S.lite = !S.lite; save(); applyLite(); refreshMore(); },
+  wtheme: (d, el) => { S.wTheme = d.v; save(); segPick(el); const g = d.v === 'glass', c = el.closest('.wcard'); if (c) { c.querySelector('.glassonly').classList.toggle('off', !g); const pv = c.querySelector('#wprev'); pv.classList.toggle('glass', g); pv.style.setProperty('--wo', wOpV() / 100); c.querySelector('[data-i=wop]').value = wOpV(); c.querySelector('#wopV').textContent = wOpV() + '%'; } syncWidget(true); },
+  wpin: d => { try { if (FL()) { FL().callHandler('pinWidget', d.k).then(ok => toast(ok ? X('اتبعت طلب الإضافة — وافق من الشاشة', 'Add request sent - confirm on screen') : X('الإضافة التلقائية مش مدعومة — ضيفه من قايمة الويدجيت', 'Auto-add unsupported - add it from the widget list'))); return; } } catch (e) {} toast(X('الويدجيت بتشتغل في تطبيق الأندرويد بس', 'Widgets work in the Android app only')); },
+  yt: d => { const e = exOf(d.id), u = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(e.en + ' exercise form'); try { if (FL()) { FL().callHandler('openUrl', u); return; } } catch (er) {} window.open(u, '_blank'); },
+  ig: () => { try { if (FL()) { FL().callHandler('openUrl', IG_URL); return; } } catch (e) {} window.open(IG_URL, '_blank'); },
+  more: () => { if (Date.now() - moreT < 380) return; ui.more ? closeMore() : openMore(); },
   timer: () => { openSheet(timerSheet(), 'timer'); tick(); },
   tpre: d => startTimer(+d.s, ''), tcustom: () => { const m = +$('#tmin').value || 0, s = +$('#tsec').value || 0; if (m * 60 + s > 0) startTimer(m * 60 + s, ''); },
   tadd: d => addTimer(+d.d), tstop: () => stopTimer(),
@@ -580,7 +980,7 @@ const A = {
   resume: () => { ui.live = true; if (ui.tab !== 'train') { go('train'); } else renderView('fwd'); liveStat(); },
   liveBack: () => { ui.live = false; page('back'); },
   newPlan: () => { ui.draft = { id: uid(), name: '', items: [], isNew: true }; if (ui.tab !== 'train') { ui.tab = 'train'; placeInd(false); } page('fwd'); },
-  editPlan: d => { ui.draft = Object.assign(JSON.parse(JSON.stringify(S.plans.find(p => p.id === d.id))), { isNew: false }); page('fwd'); },
+  editPlan: d => { ui.draft = Object.assign(JSON.parse(JSON.stringify(S.plans.find(p => p.id === d.id))), { isNew: false }); if (ui.tab !== 'train') { ui.tab = 'train'; placeInd(false); } page('fwd'); },
   delPlan: d => { if (confirm(t('confirmDel'))) { S.plans = S.plans.filter(p => p.id !== d.id); save(); renderView(false); } },
   draftBack: () => { ui.draft = null; page('back'); },
   savePlan: () => { const p = ui.draft; if (!p.items.length) { toast(t('addExFirst')); return; } p.name = (p.name || '').trim() || X('برنامج ' + (S.plans.length + 1), 'Plan ' + (S.plans.length + 1)); const o = JSON.parse(JSON.stringify(p)); delete o.isNew; o.items.forEach(it => it.sets.forEach(s => s.done = false)); const k = S.plans.findIndex(x => x.id === o.id); if (k >= 0) S.plans[k] = o; else S.plans.push(o); ui.draft = null; save(); toast(t('planSaved')); page('back'); },
@@ -595,7 +995,7 @@ const A = {
   rmEx: d => { cur(d.m).items.splice(+d.i, 1); save(); renderView(false); },
   addSet: d => { const it = cur(d.m).items[+d.i]; const l = it.sets[it.sets.length - 1] || { w: 0, r: 10, rest: 90 }; it.sets.push({ w: l.w, r: l.r, rest: l.rest, done: false }); save(); refreshCard(d.m, +d.i); },
   rmSet: d => { const it = cur(d.m).items[+d.i]; if (it.sets.length > 1) { it.sets.pop(); save(); refreshCard(d.m, +d.i); } },
-  chk: d => { const it = S.active.items[+d.x]; const s = it.sets[+d.y]; s.done = !s.done; save(); refreshCard('live', +d.x); if (s.done) startTimer(s.rest, exName(exOf(it.ex)) + ' · ' + t('set') + ' ' + N(+d.y + 1)); else if (S.timer) stopTimer(); },
+  chk: d => { const it = S.active.items[+d.x]; const s = it.sets[+d.y]; s.done = !s.done; save(); refreshCard('live', +d.x); if (s.done) { const pr = prCheck(it.ex, s); if (pr) celebrate(pr, exName(exOf(it.ex)), s); } if (s.done) startTimer(s.rest, exName(exOf(it.ex)) + ' · ' + t('set') + ' ' + N(+d.y + 1)); else if (S.timer) stopTimer(); },
   setOpt: d => {
     const it = cur(d.m).items[+d.x]; const j = +d.y, n = it.sets.length;
     openSheet(`<div class="grab"></div><h2 style="margin:4px 0 12px">${t('set')} ${N(j + 1)} <span class="mut sm">/ ${N(n)}</span></h2>
@@ -636,24 +1036,43 @@ const A = {
   foodDel: d => { S.food[ui.day].splice(+d.i, 1); save(); renderView(false); },
   customFood: () => openSheet(`<div class="grab"></div><h2 style="margin:4px 0">${t('customFood')} (${t('per100')})</h2><label class="f">${t('foodName')}</label><input class="inp" id="cfN"><div class="grid2"><div><label class="f">${t('kcalShort')}</label><input class="inp" id="cfK" type="number" inputmode="decimal"></div><div><label class="f">${t('protein')}</label><input class="inp" id="cfP" type="number" inputmode="decimal"></div><div><label class="f">${t('carbs')}</label><input class="inp" id="cfC" type="number" inputmode="decimal"></div><div><label class="f">${t('fat')}</label><input class="inp" id="cfF" type="number" inputmode="decimal"></div></div><button class="btn pri block" style="margin-top:14px" data-a="cfSave">${t('save')}</button>`, 'cf'),
   cfSave: () => { const n = $('#cfN').value.trim(); if (!n) return; S.customFoods.push({ id: 'cf' + uid(), ar: n, en: n, c: 'snack', e: '🍽️', k: +$('#cfK').value || 0, p: +$('#cfP').value || 0, cb: +$('#cfC').value || 0, f: +$('#cfF').value || 0, sv: [100, t('perServ'), t('perServ')] }); save(); foodBrowse(); },
-  calc: () => calcSheet(), calcGo: () => calcGo(),
-  calcApply: d => { S.goals = { kcal: +d.k, p: +d.p, c: +d.c, f: +d.f }; save(); toast(t('readyGoals')); closeSheet(); renderView(false); },
+  calc: () => calcSheet(), calcGo: () => calcGo(), goals: () => goalsSheet(),
+  goalsSave: () => { const v = id => Math.round(+($(id) || {}).value || 0); const k = v('#gK'), p = v('#gP'), c = v('#gC'), f = v('#gF'), w = v('#gW'); if (k < 500 || k > 10000) { toast(X('السعرات لازم تبقى بين 500 و10000', 'Calories must be 500–10000')); return; } S.goals = Object.assign({}, S.goals, { kcal: k, p: Math.max(0, p), c: Math.max(0, c), f: Math.max(0, f) }); if (w >= 200) S.goals.water = Math.min(w, 10000); save(); closeSheet(); renderView(false); toast(X('اتحفظت الأهداف ✓', 'Goals saved ✓')); },
+  calcApply: d => { S.goals = Object.assign({}, S.goals, { kcal: +d.k, p: +d.p, c: +d.c, f: +d.f }); if (+d.w >= 200) S.goals.water = +d.w; save(); toast(t('readyGoals')); closeSheet(); renderView(false); },
   bodyAdd: () => { const w = +$('#bW').value, h = +$('#bH').value; if (!(w > 0)) { toast(t('noData')); return; } const l = S.body[S.body.length - 1]; S.body.push({ ts: new Date().toISOString(), d: today(), w, h: h || (l && l.h) || 0 }); save(); toast(t('added') + ' ✓'); renderView(false); },
   bodyDel: d => { if (confirm(t('confirmDel'))) { S.body.splice(+d.i, 1); save(); renderView(false); } },
-  progPick: () => { const ids = [...new Set(S.history.flatMap(h => h.items.map(i => i.ex)))]; openSheet(`<div class="grab"></div><h2 style="margin:4px 0 10px">${t('pickEx')}</h2>${ids.length ? ids.map(id => `<button class="exrow glass" data-a="progSet" data-id="${id}"><div class="thumb">${thumb(exOf(id).m)}</div><b class="grow ell">${esc(exName(exOf(id)))}</b></button>`).join('') : `<div class="empty">${t('noData')}</div>`}`, 'pp'); },
+  progPick: () => { const ids = [...new Set(S.history.flatMap(h => h.items.map(i => i.ex)))]; openSheet(`<div class="grab"></div><h2 style="margin:4px 0 10px">${t('pickEx')}</h2>${ids.length ? ids.map(id => `<button class="exrow glass" data-a="progSet" data-id="${id}"><div class="thumb">${thumb(exOf(id).m)}${exImg(id)}</div><b class="grow ell">${esc(exName(exOf(id)))}</b></button>`).join('') : `<div class="empty">${t('noData')}</div>`}`, 'pp'); },
   progSet: d => { ui.progEx = d.id; closeSheet(); renderView(false); },
+  season: d => { ui.hsub = { season: d.ym }; page('fwd'); },
+  seasonBack: () => { ui.hsub = 'cups'; page('back'); },
+  seasonDel: d => { if (!confirm(X('تحذف الموسم ده من السجل؟', 'Delete this season from the log?'))) return; S.seasons = (S.seasons || []).filter(q => q.ym !== d.ym); S.seasonsDel = [...new Set([...(S.seasonsDel || []), d.ym])]; save(); ui.hsub = 'cups'; page('back'); },
+  seasonsClear: () => { if (!confirm(X('تمسح كل المواسم المقفولة من السجل؟', 'Delete all closed seasons from the log?'))) return; S.seasonsDel = [...new Set([...(S.seasonsDel || []), ...(S.seasons || []).map(q => q.ym)])]; S.seasons = []; save(); page(); },
+  seasonsRestore: () => { S.seasonsDel = []; save(); page(); },
+  cups: () => { ui.hsub = 'cups'; ui.hprev = null; if (ui.tab !== 'prog') { ui.tab = 'prog'; placeInd(false); } page('fwd'); },
   histList: () => { ui.hsub = 'list'; ui.hprev = null; if (ui.tab !== 'prog') { ui.tab = 'prog'; placeInd(false); } page('fwd'); },
   hist: d => { ui.hprev = ui.hsub === 'list' ? 'list' : null; ui.hsub = { id: d.id }; if (ui.tab !== 'prog') { ui.tab = 'prog'; placeInd(false); } page('fwd'); },
   histBack: () => { ui.hsub = ui.hsub && ui.hsub.id && ui.hprev === 'list' ? 'list' : null; ui.hprev = null; page('back'); },
   repeatW: d => { const h = S.history.find(x => x.id === d.id); if (S.active && !confirm(t('confirmDiscard'))) return; ui.hsub = null; startWorkout(h.name, h.items.map(it => ({ ex: it.ex, sets: it.sets.map(s => ({ w: s.w, r: s.r, rest: s.rest || 90, done: false })) }))); },
   lang: d => { S.lang = d.v; save(); render(); },
-  theme: d => { S.theme = d.v; save(); applyTheme(); $('#more').innerHTML = `<div class="wrap">${vMore()}</div>`; storageInfo(); },
-  sound: () => { S.sound = !S.sound; save(); $('#more').innerHTML = `<div class="wrap">${vMore()}</div>`; storageInfo(); },
+  exlang: (d, el) => { S.exLang = d.v; S.exLangUser = 1; save(); segPick(el); renderView(false); },
+  theme: (d, el) => { S.theme = d.v; save(); applyTheme(); segPick(el); },
+  sound: () => { S.sound = !S.sound; save(); refreshMore(); },
+  sndPick: d => { S.snd = d.id; save(); refreshMore(); playSnd(d.id); },
+  sndPlay: d => playSnd(d.id),
+  sndFile: () => $('#sndf').click(),
+  sndDel: async d => { if (!confirm(t('confirmDel'))) return; stopSnd(); await idbDel('snd:' + d.id); S.sounds = S.sounds.filter(s => s.id !== d.id); if (S.snd === 'u:' + d.id) S.snd = 'classic'; save(); refreshMore(); },
   vplay: d => { const u = vidUrl(d.id); $('#vbox').innerHTML = `<video controls playsinline autoplay loop muted src="${esc(u)}" onerror="this.outerHTML='<div class=&quot;mut sm&quot;>${t('vFail')}</div>'"></video>`; },
   vdl: async d => { $('#vbox').innerHTML = `<div class="mut sm">${t('dl')}…</div>`; const n = await downloadVideos([d.id]); if (n) videoBoxLoad(exOf(d.id)); else $('#vbox').innerHTML = `<div class="mut sm">${t('vFail')}</div>`; },
   vPick: () => { ui.vsel = new Set(); openSheet(vPickHTML(), 'vp'); },
   vsel: d => { ui.vsel.has(d.id) ? ui.vsel.delete(d.id) : ui.vsel.add(d.id); sheetBody(vPickHTML()); },
   vgo: async () => { await runDl([...ui.vsel]); },
+  vPlans: async () => { if (!S.videoBase) { toast(t('vNone')); return; } const ids = [...new Set(S.plans.flatMap(p => p.items.map(i => i.ex)))]; if (!ids.length) { toast(t('noData')); return; } await runDl(ids); },
+  zoom: d => zoomOpen(EXI.url[d.id]),
+  exiAll: () => exiRun(EXALL.map(e => e.id)),
+  exiPlans: () => { const ids = S.plans.flatMap(p => p.items.map(i => i.ex)); if (!ids.length) { toast(t('noData')); return; } return exiRun(ids); },
+  exiClear: async () => { if (!confirm(t('confirmDel'))) return; for (const id of Object.keys(EXI.url)) { await idbDel('exi:' + id); URL.revokeObjectURL(EXI.url[id]); } EXI.url = {}; render(); refreshMore(); },
+  exiGet: async d => { toast(X('بنزّل الصورة…', 'Downloading…')); try { const list = await exiIndex(); if (await exiFetch(d.id, list)) { toast(X('تمام ✅', 'Done ✅')); openSheet(exSheet(d.id), 'ex'); render(); } else toast(X('مفيش صورة مطابقة للتمرين ده', 'No matching photo found')); } catch (e) { toast(X('محتاج نت للتنزيل', 'Internet is needed to download')); } },
+  exiDel: async d => { await idbDel('exi:' + d.id); if (EXI.url[d.id]) URL.revokeObjectURL(EXI.url[d.id]); delete EXI.url[d.id]; openSheet(exSheet(d.id), 'ex'); render(); },
   vAll: async () => { if (!S.videoBase) { toast(t('vNone')); return; } await runDl(EXALL.map(e => e.id)); },
   vClear: async () => { if (confirm(t('confirmDel'))) { try { await caches.delete('gymawy-videos'); } catch (e) {} toast(t('done')); storageInfo(); } },
   export: () => {
@@ -661,8 +1080,16 @@ const A = {
     if (FL()) { FL().callHandler('saveFile', nm, json).then(p => toast(t('exportDone') + (p ? ': ' + p : ''))); return; }
     const b = new Blob([json], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nm; a.click(); toast(t('exportDone'));
   },
+  exportPlans: () => {
+    if (!S.plans.length) { toast(X('مفيش برامج تتصدّر', 'No plans to export')); return; }
+    const used = new Set(); S.plans.forEach(p => p.items.forEach(i => used.add(i.ex)));
+    const o = { v: 1, kind: 'plans', plans: S.plans, custom: S.custom.filter(c => used.has(c.id)) };
+    const nm = 'gymawy-plans-' + today() + '.json', json = JSON.stringify(o);
+    if (FL()) { FL().callHandler('saveFile', nm, json).then(p => toast(X('تم تصدير البرامج ✅', 'Plans exported ✅') + (p ? ': ' + p : ''))); return; }
+    const b = new Blob([json], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nm; a.click(); toast(X('تم تصدير البرامج ✅', 'Plans exported ✅'));
+  },
   import: () => $('#impf').click(),
-  wipe: () => { if (confirm(t('confirmWipe')) && confirm(t('confirmWipe'))) { localStorage.removeItem(KEY); S = defaults(); buildEx(); save(); closeMore(); applyTheme(); render(); } }
+  wipe: () => { if (confirm(t('confirmWipe')) && confirm(t('confirmWipe'))) { localStorage.removeItem(KEY); (S.sounds || []).forEach(s => idbDel('snd:' + s.id)); S = defaults(); buildEx(); save(); closeMore(); applyTheme(); render(); } }
 };
 function applyRest(d, v) { if (!(v >= 0)) return; const o = cur(d.m), it = o.items[+d.x]; if ($('#rall') && $('#rall').checked) it.sets.forEach(s => s.rest = v); else it.sets[+d.y].rest = v; save(); closeSheet(); refreshCard(d.m, +d.x); }
 function vPickHTML() { return `<div class="grab"></div><div class="row between"><h2 style="margin:4px 0">${t('vPick')}</h2><button class="btn pri sm3" data-a="vgo">${t('vDown')} (${N(ui.vsel.size)})</button></div>${EXALL.map(e => `<button class="exrow glass" data-a="vsel" data-id="${e.id}" style="${ui.vsel.has(e.id) ? 'border-color:var(--g)' : ''}"><div class="grow"><b>${esc(exName(e))}</b><div class="mut xs">${mName(e.m)}</div></div><span class="chk ${ui.vsel.has(e.id) ? 'on' : ''}" style="width:30px;height:30px"><svg viewBox="0 0 24 24"><path d="${ic.check}"/></svg></span></button>`).join('')}`; }
@@ -670,12 +1097,19 @@ async function runDl(ids) {
   if (!S.videoBase) { toast(t('vNone')); return; } toast(t('dl') + '…'); const n = await downloadVideos(ids, (i, tot) => { if (i % 5 === 0 || i === tot) toast(t('dl') + ' ' + N(i) + '/' + N(tot)); });
   closeSheet(); toast(n ? t('dlDone') + ' (' + N(n) + ')' : t('vFail')); storageInfo();
 }
-function importFile(f) { if (!f) return; const r = new FileReader(); r.onload = () => { try { const o = JSON.parse(r.result); if (!o || o.v !== 1 || !Array.isArray(o.history)) throw 0; S = Object.assign(defaults(), o); saveNow(); buildEx(); applyTheme(); render(); toast(t('imported')); } catch (e) { toast(t('badFile')); } }; r.readAsText(f); }
+function importFile(f) { if (!f) return; const r = new FileReader(); r.onload = () => { try { const o = JSON.parse(r.result);
+      if (o && o.v === 1 && o.kind === 'plans' && Array.isArray(o.plans)) {
+        const have = new Set(S.custom.map(c => c.id)); (o.custom || []).forEach(c => { if (c && c.id && !have.has(c.id)) S.custom.push(c); });
+        const ids = new Set(S.plans.map(p => p.id)); let n = 0;
+        o.plans.forEach(p => { if (!p || !Array.isArray(p.items)) return; const q = JSON.parse(JSON.stringify(p)); if (ids.has(q.id)) q.id = uid(); ids.add(q.id); S.plans.push(q); n++; });
+        saveNow(); buildEx(); render(); syncWidget(true); toast(X('اتضافت ' + N(n) + ' برنامج ✅', n + ' plan(s) added ✅')); return;
+      }
+      if (!o || o.v !== 1 || !Array.isArray(o.history)) throw 0; S = Object.assign(defaults(), o); saveNow(); buildEx(); applyTheme(); render(); syncWidget(true); toast(t('imported')); } catch (e) { toast(t('badFile')); } }; r.readAsText(f); }
 
 /* back button (Android) */
 window.__back = () => {
   if (sheetOpen()) { closeSheet(); return true; }
-  if (ui.more) { closeMore(); return true; }
+  if (ui.more) { if (Date.now() - moreT > 380) closeMore(); return true; }
   if (ui.tab === 'prog' && ui.hsub) { A.histBack(); return true; }
   if (ui.draft) { A.draftBack(); return true; }
   if (ui.live && S.active) { A.liveBack(); return true; }
@@ -686,8 +1120,7 @@ window.__back = () => {
 /* ---------- boot ---------- */
 applyTheme(); buildSymbols();
 if (S.timer && S.timer.end < Date.now() - 60000) S.timer = null;
-render(); requestWake(); syncNotif();
-setTimeout(() => { const s = $('#splash'); s && s.classList.add('out'); }, 900);
-setTimeout(() => { const s = $('#splash'); s && s.remove(); }, 1500);
+document.documentElement.classList.add('booting'); setTimeout(() => document.documentElement.classList.remove('booting'), 2600);
+render(); requestWake(); syncNotif(); idle(prebuildMore); setTimeout(() => idle(warmMore), 1800); setTimeout(() => { pullRoute(); pullWPending(); pullWSess(); pullWWater(); syncWidget(true); }, 700);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

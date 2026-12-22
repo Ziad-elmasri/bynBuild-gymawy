@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -168,6 +169,18 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val r = intent?.getStringExtra("route")
+        if (r != null) WRoute.pending = r
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val r = intent.getStringExtra("route")
+        if (r != null) WRoute.pending = r
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gymawy/native")
@@ -179,6 +192,59 @@ class MainActivity : FlutterActivity() {
                             if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         }
+                        result.success(null)
+                    }
+                    "widget" -> {
+                        try {
+                            val pj = (call.arguments as? String) ?: "{}"
+                            WStore.save(this, pj)
+                            WSess.adopt(this, pj)
+                            WStore.refreshAll(this)
+                        } catch (e: Exception) {}
+                        result.success(null)
+                    }
+                    "pinWidget" -> {
+                        var ok = false
+                        try {
+                            ok = WStore.pin(this, (call.arguments as? String) ?: "today")
+                        } catch (e: Exception) {}
+                        result.success(ok)
+                    }
+                    "wPending" -> {
+                        var j = "[]"
+                        try {
+                            j = WSess.takePending(this)
+                        } catch (e: Exception) {}
+                        result.success(j)
+                    }
+                    "wSess" -> {
+                        var j = "{}"
+                        try {
+                            j = WSess.takeSess(this)
+                        } catch (e: Exception) {}
+                        result.success(j)
+                    }
+                    "wWater" -> {
+                        var j = "{}"
+                        try {
+                            j = WWater.take(this)
+                        } catch (e: Exception) {}
+                        result.success(j)
+                    }
+                    "route" -> {
+                        val r = WRoute.pending
+                        WRoute.pending = ""
+                        result.success(r)
+                    }
+                    "openUrl" -> {
+                        try {
+                            val u = (call.arguments as? String) ?: ""
+                            if (u.startsWith("https://")) {
+                                val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u))
+                                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                startActivity(i)
+                            }
+                        } catch (e: Exception) {}
                         result.success(null)
                     }
                     "sync" -> {

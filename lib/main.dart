@@ -39,6 +39,7 @@ Future<(String, String)?> checkForUpdate() async {
   }
   return null;
 }
+
 const MethodChannel nativeChannel = MethodChannel('gymawy/native');
 final InAppLocalhostServer server =
     InAppLocalhostServer(documentRoot: 'assets/web', port: kPort);
@@ -80,7 +81,7 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   InAppWebViewController? ctl;
-  Color bg = const Color(0xFF20192B);
+  Color bg = const Color(0xFF08060F);
 
   @override
   void initState() {
@@ -110,6 +111,7 @@ class _HomeState extends State<Home> {
       await launchUrl(Uri.parse(u.$2), mode: LaunchMode.externalApplication);
     }
   }
+
 
   Future<void> _back() async {
     final c = ctl;
@@ -145,6 +147,8 @@ class _HomeState extends State<Home> {
               supportZoom: false,
               disableContextMenu: true,
               useHybridComposition: true,
+              verticalScrollBarEnabled: false,
+              horizontalScrollBarEnabled: false,
             ),
             onWebViewCreated: (c) {
               ctl = c;
@@ -180,6 +184,84 @@ class _HomeState extends State<Home> {
                       bg = dark ? const Color(0xFF08060F) : const Color(0xFFF3EFFB);
                     });
                   }
+                  return null;
+                },
+              );
+              c.addJavaScriptHandler(
+                handlerName: 'widget',
+                callback: (args) async {
+                  try {
+                    if (args.isNotEmpty && args[0] is String) {
+                      await nativeChannel.invokeMethod('widget', args[0]);
+                    }
+                  } catch (_) {}
+                  return null;
+                },
+              );
+              c.addJavaScriptHandler(
+                handlerName: 'pinWidget',
+                callback: (args) async {
+                  try {
+                    final r = await nativeChannel.invokeMethod(
+                        'pinWidget', args.isNotEmpty ? args[0] : 'today');
+                    return r == true;
+                  } catch (_) {
+                    return false;
+                  }
+                },
+              );
+              c.addJavaScriptHandler(
+                handlerName: 'wPending',
+                callback: (args) async {
+                  try {
+                    final r = await nativeChannel.invokeMethod('wPending');
+                    return r is String ? r : '[]';
+                  } catch (_) {
+                    return '[]';
+                  }
+                },
+              );
+              c.addJavaScriptHandler(
+                handlerName: 'wSess',
+                callback: (args) async {
+                  try {
+                    final r = await nativeChannel.invokeMethod('wSess');
+                    return r is String ? r : '{}';
+                  } catch (_) {
+                    return '{}';
+                  }
+                },
+              );
+              c.addJavaScriptHandler(
+                handlerName: 'wWater',
+                callback: (args) async {
+                  try {
+                    final r = await nativeChannel.invokeMethod('wWater');
+                    return r is String ? r : '{}';
+                  } catch (_) {
+                    return '{}';
+                  }
+                },
+              );
+              c.addJavaScriptHandler(
+                handlerName: 'route',
+                callback: (args) async {
+                  try {
+                    final r = await nativeChannel.invokeMethod('route');
+                    return r is String ? r : '';
+                  } catch (_) {
+                    return '';
+                  }
+                },
+              );
+              c.addJavaScriptHandler(
+                handlerName: 'openUrl',
+                callback: (args) async {
+                  try {
+                    if (args.isNotEmpty && args[0] is String) {
+                      await nativeChannel.invokeMethod('openUrl', args[0]);
+                    }
+                  } catch (_) {}
                   return null;
                 },
               );

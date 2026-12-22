@@ -24,6 +24,12 @@ jobs:
           rm -rf test
           mkdir -p android/app/src/main/kotlin/com/gymawy/gymawy
           cp native/MainActivity.kt android/app/src/main/kotlin/com/gymawy/gymawy/MainActivity.kt
+          cp native/GymWidgets.kt android/app/src/main/kotlin/com/gymawy/gymawy/GymWidgets.kt
+          cp native/GymWorkout.kt android/app/src/main/kotlin/com/gymawy/gymawy/GymWorkout.kt
+          cp native/GymExtra.kt android/app/src/main/kotlin/com/gymawy/gymawy/GymExtra.kt
+          mkdir -p android/app/src/main/assets
+          cp native/assets/cairo.ttf android/app/src/main/assets/cairo.ttf
+          cp -r native/res/. android/app/src/main/res/
           for d in drawable drawable-v21; do
             mkdir -p android/app/src/main/res/$d
             cp native/launch_background.xml android/app/src/main/res/$d/launch_background.xml
@@ -46,5 +52,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ env.BUILD }}
-          name: v1.6.0 (build ${{ env.BUILD }})
+          name: v2.1.0 (build ${{ env.BUILD }})
           files: build/app/outputs/flutter-apk/app-release.apk
