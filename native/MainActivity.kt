@@ -236,6 +236,36 @@ class MainActivity : FlutterActivity() {
                         WRoute.pending = ""
                         result.success(r)
                     }
+                    "updSetup" -> {
+                        Updater.setup(this, (call.arguments as? String) ?: "")
+                        result.success(null)
+                    }
+                    "updInstall" -> {
+                        if (!Updater.canInstall(this)) {
+                            result.success("perm")
+                        } else {
+                            val path = (call.arguments as? String) ?: ""
+                            Thread {
+                                val r = Updater.install(applicationContext, path)
+                                runOnUiThread { result.success(r) }
+                            }.start()
+                        }
+                    }
+                    "updSettings" -> {
+                        try {
+                            Updater.openInstallSettings(this)
+                        } catch (e: Exception) {}
+                        result.success(null)
+                    }
+                    "updStatus" -> {
+                        val st = Updater.lastStatus
+                        Updater.lastStatus = ""
+                        result.success(st)
+                    }
+                    "askNotif" -> {
+                        askNotifPermission()
+                        result.success(null)
+                    }
                     "openUrl" -> {
                         try {
                             val u = (call.arguments as? String) ?: ""

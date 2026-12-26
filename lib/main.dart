@@ -1,45 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 const int kPort = 8080;
-// بيتحقنوا وقت البناء من الـ workflow (--dart-define)
 const String kRepo = String.fromEnvironment('REPO');
-const int kBuild = int.fromEnvironment('BUILD', defaultValue: 0);
-
-/// بيسأل GitHub عن آخر Release. لو أحدث من النسخة الحالية بيرجّع (اسم النسخة، لينك الـ APK).
-Future<(String, String)?> checkForUpdate() async {
-  if (kRepo.isEmpty || kBuild == 0) return null;
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
-  try {
-    final req = await client.getUrl(
-        Uri.parse('https://api.github.com/repos/$kRepo/releases/latest'));
-    req.headers.set('Accept', 'application/vnd.github+json');
-    final res = await req.close().timeout(const Duration(seconds: 10));
-    if (res.statusCode != 200) return null;
-    final j = jsonDecode(await res.transform(utf8.decoder).join())
-        as Map<String, dynamic>;
-    final tag = (j['tag_name'] ?? '').toString(); // مثال: build-1007
-    final n = int.tryParse(tag.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-    if (n <= kBuild) return null;
-    for (final a in (j['assets'] as List? ?? [])) {
-      final url = a['browser_download_url']?.toString() ?? '';
-      if (url.endsWith('.apk')) {
-        final name = (j['name'] ?? tag).toString();
-        return (name, url);
-      }
-    }
-  } catch (_) {
-  } finally {
-    client.close();
-  }
-  return null;
-}
-
+const String kVersion = String.fromEnvironment('VERSION');
+const int kBuild = int.fromEnvironment('BUILD');
 const MethodChannel nativeChannel = MethodChannel('gymawy/native');
 final InAppLocalhostServer server =
     InAppLocalhostServer(documentRoot: 'assets/web', port: kPort);
@@ -73,6 +43,109 @@ class GymawyApp extends StatelessWidget {
       );
 }
 
+/// Checks GitHub Releases for a newer build and downloads the APK inside the app.
+class Updater {
+  static HttpClient? _download;
+  static bool _cancelled = false;
+
+  static Future<Map<String, dynamic>> check() async {
+    if (kRepo.isEmpty || kBuild == 0) return {'ok': false};
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+    try {
+      final req = await client
+          .getUrl(Uri.parse('https://api.github.com/repos/$kRepo/releases/latest'))
+          .timeout(const Duration(seconds: 12));
+      req.headers.set('Accept', 'application/vnd.github+json');
+      req.headers.set('User-Agent', 'gymawy');
+      final res = await req.close().timeout(const Duration(seconds: 12));
+      if (res.statusCode != 200) return {'ok': false};
+      final body = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
+      final j = jsonDecode(body) as Map<String, dynamic>;
+      final build = int.tryParse('${j['tag_name']}'.replaceFirst('build-', '')) ?? 0;
+      Map<String, dynamic>? apk;
+      for (final a in (j['assets'] as List<dynamic>? ?? [])) {
+        final m = a as Map<String, dynamic>;
+        if ('${m['name']}'.toLowerCase().endsWith('.apk')) {
+          apk = m;
+          break;
+        }
+      }
+      if (apk == null) return {'ok': false};
+      final name = '${j['name'] ?? ''}';
+      final i = name.lastIndexOf(' v');
+      return {
+        'ok': true,
+        'newer': build > kBuild,
+        'build': build,
+        'version': i >= 0 ? name.substring(i + 2) : '',
+        'notes': '${j['body'] ?? ''}',
+        'size': apk['size'] ?? 0,
+        'url': '${apk['browser_download_url']}',
+      };
+    } catch (_) {
+      return {'ok': false};
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static void cancel() {
+    _cancelled = true;
+    _download?.close(force: true);
+  }
+
+  static Future<Map<String, dynamic>> download(
+      String url, void Function(int got, int total) progress) async {
+    if (_download != null) return {'ok': false, 'error': 'busy'};
+    _cancelled = false;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    _download = client;
+    File? file;
+    IOSink? sink;
+    try {
+      final dir = await getTemporaryDirectory();
+      file = File('${dir.path}/update.apk');
+      if (await file.exists()) await file.delete();
+      final req = await client.getUrl(Uri.parse(url)).timeout(const Duration(seconds: 20));
+      req.headers.set('User-Agent', 'gymawy');
+      final res = await req.close().timeout(const Duration(seconds: 30));
+      if (res.statusCode != 200) {
+        return {'ok': false, 'error': 'HTTP ${res.statusCode}'};
+      }
+      final total = res.contentLength;
+      var got = 0;
+      var last = DateTime.now();
+      sink = file.openWrite();
+      await for (final chunk in res.timeout(const Duration(seconds: 30))) {
+        if (_cancelled) break;
+        sink.add(chunk);
+        got += chunk.length;
+        if (DateTime.now().difference(last).inMilliseconds > 250) {
+          last = DateTime.now();
+          progress(got, total);
+        }
+      }
+      await sink.close();
+      sink = null;
+      if (_cancelled || (total > 0 && got < total)) {
+        if (await file.exists()) await file.delete();
+        return {'ok': false, 'error': _cancelled ? 'cancel' : 'net'};
+      }
+      progress(got, total);
+      return {'ok': true, 'path': file.path};
+    } catch (e) {
+      try {
+        await sink?.close();
+        if (file != null && await file.exists()) await file.delete();
+      } catch (_) {}
+      return {'ok': false, 'error': _cancelled ? 'cancel' : 'net'};
+    } finally {
+      client.close(force: true);
+      _download = null;
+    }
+  }
+}
+
 class Home extends StatefulWidget {
   const Home({super.key});
   @override
@@ -82,36 +155,6 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   InAppWebViewController? ctl;
   Color bg = const Color(0xFF08060F);
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
-  }
-
-  Future<void> _update() async {
-    final u = await checkForUpdate();
-    if (u == null || !mounted) return;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('تحديث جديد'),
-        content: Text('فيه نسخة أحدث من التطبيق (${u.$1}). تحب تحمّلها؟'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const Text('بعدين')),
-          FilledButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: const Text('تحميل')),
-        ],
-      ),
-    );
-    if (go == true) {
-      await launchUrl(Uri.parse(u.$2), mode: LaunchMode.externalApplication);
-    }
-  }
-
 
   Future<void> _back() async {
     final c = ctl;
@@ -152,6 +195,42 @@ class _HomeState extends State<Home> {
             ),
             onWebViewCreated: (c) {
               ctl = c;
+              nativeChannel.invokeMethod('updSetup', kRepo).catchError((_) => null);
+              c.addJavaScriptHandler(
+                handlerName: 'updInfo',
+                callback: (args) => {'version': kVersion, 'build': kBuild, 'enabled': kRepo.isNotEmpty},
+              );
+              c.addJavaScriptHandler(
+                handlerName: 'updCheck',
+                callback: (args) async => await Updater.check(),
+              );
+              c.addJavaScriptHandler(
+                handlerName: 'updDownload',
+                callback: (args) async {
+                  return await Updater.download('${args.isNotEmpty ? args[0] : ''}', (got, total) {
+                    c.evaluateJavascript(source: 'window.__updProg && window.__updProg($got, $total)');
+                  });
+                },
+              );
+              c.addJavaScriptHandler(
+                handlerName: 'updCancel',
+                callback: (args) {
+                  Updater.cancel();
+                  return null;
+                },
+              );
+              for (final name in ['updInstall', 'updSettings', 'updStatus', 'askNotif']) {
+                c.addJavaScriptHandler(
+                  handlerName: name,
+                  callback: (args) async {
+                    try {
+                      return await nativeChannel.invokeMethod(name, args.isNotEmpty ? args[0] : null);
+                    } catch (e) {
+                      return '$e';
+                    }
+                  },
+                );
+              }
               c.addJavaScriptHandler(
                 handlerName: 'wake',
                 callback: (args) async {

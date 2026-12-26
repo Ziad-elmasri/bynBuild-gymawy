@@ -1,14 +1,25 @@
 name: Build APK
-permissions:
-  contents: write
 on:
   push:
+    branches: ['**']
   workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Version and build number
+        run: |
+          APP_NAME=$(grep -m1 '^name:' pubspec.yaml | awk '{print $2}' | tr -d '\r')
+          VERSION=$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r' | cut -d+ -f1)
+          echo "APP_NAME=$APP_NAME" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,10 +34,7 @@ jobs:
           flutter create --platforms=android --project-name gymawy --org com.gymawy .
           rm -rf test
           mkdir -p android/app/src/main/kotlin/com/gymawy/gymawy
-          cp native/MainActivity.kt android/app/src/main/kotlin/com/gymawy/gymawy/MainActivity.kt
-          cp native/GymWidgets.kt android/app/src/main/kotlin/com/gymawy/gymawy/GymWidgets.kt
-          cp native/GymWorkout.kt android/app/src/main/kotlin/com/gymawy/gymawy/GymWorkout.kt
-          cp native/GymExtra.kt android/app/src/main/kotlin/com/gymawy/gymawy/GymExtra.kt
+          cp native/*.kt android/app/src/main/kotlin/com/gymawy/gymawy/
           mkdir -p android/app/src/main/assets
           cp native/assets/cairo.ttf android/app/src/main/assets/cairo.ttf
           cp -r native/res/. android/app/src/main/res/
@@ -34,23 +42,43 @@ jobs:
             mkdir -p android/app/src/main/res/$d
             cp native/launch_background.xml android/app/src/main/res/$d/launch_background.xml
           done
-      - name: Use fixed signing key
-        run: |
-          mkdir -p ~/.android
-          cp native/debug.keystore ~/.android/debug.keystore
-      - name: Compute build number
-        run: echo "BUILD=$((1000 + GITHUB_RUN_NUMBER))" >> $GITHUB_ENV
       - name: Patch AndroidManifest
         run: python3 native/patch_manifest.py
+      - name: Use the fixed signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          cp native/debug.keystore "$HOME/.android/debug.keystore"
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - name: Build APK
         run: |
-          flutter build apk --release --build-number=$BUILD --dart-define=REPO=${{ github.repository }} --dart-define=BUILD=$BUILD > build.log 2>&1 || { echo "=== REAL ERRORS ==="; grep -n -B1 -A12 "What went wrong\|Error:\|error:\|e: \|FAILURE" build.log | head -90; exit 1; }
+          flutter build apk --release --build-number=$BUILD \
+            --dart-define=BUILD=$BUILD --dart-define=VERSION=$VERSION \
+            --dart-define=REPO=${{ github.repository }} > build.log 2>&1 || { echo "=== REAL ERRORS ==="; grep -n -B1 -A12 "What went wrong\|Error:\|error:\|e: \|FAILURE" build.log | head -90; exit 1; }
           tail -5 build.log
-      - name: Publish Release
+      - name: Check the APK is signed with the fixed key
+        run: |
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          WANT=$(keytool -list -v -keystore native/debug.keystore -storepass android | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          GOT=$("$SIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -m1 'SHA-256' | awk '{print $NF}')
+          echo "want=$WANT"
+          echo "got=$GOT"
+          test "$WANT" = "$GOT"
+      - name: Prepare release files
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk "$APP_NAME-v$VERSION.apk"
+          git log -1 --pretty=%B > release_notes.txt
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ env.BUILD }}
-          name: v2.1.0 (build ${{ env.BUILD }})
-          files: build/app/outputs/flutter-apk/app-release.apk
+          name: ${{ env.APP_NAME }} v${{ env.VERSION }}
+          body_path: release_notes.txt
+          files: ${{ env.APP_NAME }}-v${{ env.VERSION }}.apk
+          make_latest: 'true'
+      - name: Keep only the last 5 releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[5:] | .[].tagName' \
+            | while read -r tag; do gh release delete "$tag" --cleanup-tag --yes || true; done

@@ -245,6 +245,7 @@ object WSess {
                 o.put("r", s.optInt("r", 10))
                 o.put("rest", s.optInt("rest", 90))
                 o.put("done", false)
+                if (s.has("k")) o.put("k", s.optString("k"))
                 ss.put(o)
             }
             if (ss.length() > 0) {
@@ -286,6 +287,8 @@ object WSess {
                     r.put("w", s.optDouble("w", 0.0))
                     r.put("r", s.optInt("r", 0))
                     r.put("rest", s.optInt("rest", 90))
+                    if (s.has("k")) r.put("k", s.optString("k"))
+                    if (s.has("rpe")) r.put("rpe", s.optInt("rpe"))
                     ss.put(r)
                 }
             }
