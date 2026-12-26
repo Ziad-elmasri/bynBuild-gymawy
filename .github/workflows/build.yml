@@ -48,6 +48,37 @@ jobs:
         run: |
           mkdir -p "$HOME/.android"
           cp native/debug.keystore "$HOME/.android/debug.keystore"
+          # the runner may keep ~/.android elsewhere, so point Gradle at the key file directly
+          KEY="$GITHUB_WORKSPACE/native/debug.keystore"
+          if [ -f android/app/build.gradle.kts ]; then
+          cat >> android/app/build.gradle.kts <<EOF
+
+          android {
+              signingConfigs {
+                  getByName("debug") {
+                      storeFile = file("$KEY")
+                      storePassword = "android"
+                      keyAlias = "androiddebugkey"
+                      keyPassword = "android"
+                  }
+              }
+          }
+          EOF
+          else
+          cat >> android/app/build.gradle <<EOF
+
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file("$KEY")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+          }
+          EOF
+          fi
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - name: Build APK
